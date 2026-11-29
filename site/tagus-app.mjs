@@ -671,7 +671,7 @@ function hideTagus() {
   lastPlacement = null;
   if (mapReady) window.tagusMap.leave();
   mapReady = false;
-  if (returnFocus) entry.focus({ preventScroll: true });
+  if (returnFocus) (entry.getClientRects().length ? entry : document.querySelector('#caseMenuButton')).focus({ preventScroll: true });
   returnFocus = false;
 }
 

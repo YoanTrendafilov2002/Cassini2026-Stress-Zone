@@ -47,8 +47,13 @@ async function open(context, route) {
 
 async function openTagus(context) {
   const result = await open(context, '');
-  await result.page.getByRole('button', { name: 'Tagus Case Study', exact: true }).click();
+  await enterTagus(result.page);
   return result;
+}
+
+async function enterTagus(page) {
+  await page.getByRole('button', { name: 'Other cases', exact: true }).click();
+  await page.getByRole('button', { name: 'Tagus Case Study', exact: true }).click();
 }
 
 async function waitForText(page, selector, text) {
@@ -423,7 +428,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
 
       await page.getByRole('button', { name: 'Close Tagus view' }).press('Enter');
       await page.locator('#tagus').waitFor({ state: 'hidden' });
-      assert.equal(await page.evaluate(() => document.activeElement?.id), 'bTagus');
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'caseMenuButton');
       assert.equal(await page.locator('#bMon').getAttribute('aria-pressed'), 'true');
       assert.equal(await page.locator('#bTagus').getAttribute('aria-pressed'), 'false');
       assert.deepEqual(pageErrors, []);
@@ -820,7 +825,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
                 'Lisbon, Stockholm and Bucharest fit the home view');
             }
 
-            await tagus.click();
+            await enterTagus(page);
             await page.locator('#tagus h1').waitFor();
             await page.waitForFunction(() =>
               document.querySelectorAll('#tagus-pins button[data-asset]:not([hidden])').length === 6);
@@ -838,11 +843,12 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
           } else if (route === '#tagus') {
             await page.waitForFunction(() => location.hash === '');
             await waitForText(page, '#sum', 'All Europe');
-            const tagus = page.getByRole('button', { name: 'Tagus Case Study', exact: true });
+            const tagus = page.locator('#bTagus');
             assert.equal(await tagus.getAttribute('aria-pressed'), 'false');
             await page.locator('#q').fill('Tagus');
             await page.getByRole('button', { name: /Tagus–Tejo/ }).click();
             assert.ok(await page.locator('#tagus').isHidden());
+            await tagus.waitFor();
             await tagus.press('Enter');
             await page.locator('#tagus h1').waitFor();
             await page.reload({ waitUntil: 'domcontentloaded' });
@@ -868,7 +874,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
             await waitForText(page, '#det', dam);
             await page.locator('#bOp').click();
             assert.equal(await picker.inputValue(), damValue);
-            await page.locator('#bTagus').click();
+            await enterTagus(page);
             await page.locator('#tagus h1').waitFor();
             assert.equal(await page.locator('#bOp').getAttribute('aria-pressed'), 'false');
             await page.getByRole('button', { name: 'Close Tagus view' }).click();
@@ -894,7 +900,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
           } else {
             await page.waitForFunction(() =>
               document.querySelector('#b2d')?.getAttribute('aria-pressed') === 'true');
-            await page.locator('#bTagus').click();
+            await enterTagus(page);
             await page.locator('#tagus h1').waitFor();
             await page.waitForFunction(() => document.querySelector('#b3d')?.getAttribute('aria-pressed') === 'true');
             await page.getByRole('button', { name: 'Close Tagus view' }).click();

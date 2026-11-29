@@ -11,9 +11,13 @@ This walkthrough follows the presentation’s Europe overview, satellite compari
 | **0:40 · Inspect the change** | Return to **Latest**. In the report, choose **Kardzhali · Reservoir level drop**. Use its **Operator view** entry in the alerts card. | “Kardzhali illustrates a change on the Arda. Its storage example is simulated. The operator card lists connected dams and towns downstream.” |
 | **1:00 · Warn** | In **Dam operator**, select **Iron Gate I** to switch to the Danube example. Show the distance and indicative arrival next to each town. Choose **None**, select **Kladovo**, then press **Notify 1 town** to show the local demo log. | “Kladovo is about 6 km downstream in this mapped example. The indicative ETA assumes 4 km/h. This step records a demo alert on this page.” |
 
-## Tagus evidence and 3D context
+## Ruse–Giurgiu case study
 
-Open **Tagus Case Study** for the pilot case. **Monitor** gives the February 2026 replay, including station measurements, corridor flows and official or archived satellite products. **Sentinel‑1 story** adds the dated before-and-after radar series. Choose a **Mapped town** and select **View buildings** to inspect a settlement with detailed terrain and 3D footprints. **Dam operator** opens the scenario controls and shows how an illustrative change propagates through connected dams and gauges. [Archive and method](tagus-model.md) · [Radar story](tagus-story.md) · [Terrain](tagus-terrain.md) · [Buildings](tagus-buildings.md)
+Open **Ruse–Giurgiu Case Study** from the Europe map. The archive panel compares the selected Sentinel-2 scenes. The release slider adds a one-day flow pulse at Iron Gate II and shows the routed response at Giurgiu. **Show river reach** frames the mapped main channel. [Routing fit](ruse-release-calibration.md) · [Mapped reach](ruse-release-route.md)
+
+## Other cases
+
+Open **Other cases** and choose **Tagus Case Study**. **Monitor** gives the February 2026 replay, including station measurements, corridor flows and official or archived satellite products. **Sentinel‑1 story** adds the dated before-and-after radar series. Choose a **Mapped town** and select **View buildings** to inspect a settlement with detailed terrain and 3D footprints. **Dam operator** opens the scenario controls and shows how an illustrative change propagates through connected dams and gauges. [Archive and method](tagus-model.md) · [Radar story](tagus-story.md) · [Terrain](tagus-terrain.md) · [Buildings](tagus-buildings.md)
 
 For **Kakhovka**, use the case chart or its date buttons. **Data** shows the reservoir and downstream Sentinel-1 scene dates. **Changes** uses the saved reference for each scene.
 

@@ -158,10 +158,17 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 }
 </style>
 <link rel="stylesheet" href="tagus.css?v=case-boards-1">
+<link rel="stylesheet" href="ruse-release.css?v=1">
 </head>
 <body>
 <div id="app">
-  <div id="stage"></div>
+  <div id="stage">
+    <div id="ruse-route-overlay" class="ruse-route-overlay" aria-label="Iron Gate II to Ruse–Giurgiu mapped river reach" hidden>
+      <div class="ruse-route-end" data-ruse-end="upstream"><i></i><b>Iron Gate II <small>· upstream</small></b></div>
+      <div class="ruse-route-end" data-ruse-end="downstream"><i></i><b>Ruse–Giurgiu <small>· downstream</small></b></div>
+      <div class="ruse-route-credit"><span>Modelled reach</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+    </div>
+  </div>
   <div id="labels"></div>
   <div class="load" id="load">Loading Europe terrain and water…</div>
   <div class="bar">
@@ -171,13 +178,20 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
     <span class="sp"></span>
     <div class="tg" role="group" aria-label="View"><button id="b3d" aria-pressed="true">3D</button><button id="b2d" aria-pressed="false">2D map</button></div>
     <div class="tg" role="group" aria-label="Mode"><button id="bMon" aria-pressed="true">Monitor</button><button id="bOp" aria-pressed="false">Dam operator</button></div>
-    <button class="btn" id="bTagus" aria-controls="tagus" aria-pressed="false">Tagus Case Study</button>
+    <button class="btn" id="bRuse" aria-controls="site ruse-release" aria-pressed="false">Ruse–Giurgiu Case Study</button>
+    <div class="menu" id="caseMenu"><button class="btn" id="caseMenuButton" aria-expanded="false" aria-controls="cases">Other cases</button>
+      <div class="pop" id="cases"><button class="btn" id="bTagus" aria-controls="tagus" aria-pressed="false">Tagus Case Study</button><button class="btn" id="bKakCase">Kakhovka Case Study</button></div>
+    </div>
     <div class="menu" id="smenu"><button class="btn" id="smT" aria-expanded="false" aria-controls="smPop">Sensors</button><div class="pop sens" id="sens"></div></div>
     <div class="menu" id="lmenu"><button class="btn ico" id="lmT" aria-expanded="false" aria-controls="lay" aria-label="Layers"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2 1.5 5.5 8 9l6.5-3.5z"/><path d="M1.5 8.5 8 12l6.5-3.5"/><path d="M1.5 11.2 8 14.7l6.5-3.5" opacity=".6"/></svg>Layers</button><div class="pop lay" id="lay"></div></div>
     <div class="menu" id="bmenu"><button class="btn" id="bmT" aria-expanded="false" aria-controls="bmPop">Boards</button><div class="pop" id="bmPop"></div></div>
   </div>
   <div class="col" id="colL">
     <section class="card op" id="op" hidden></section>
+    <section class="card site" id="ruse-release" aria-labelledby="ruse-release-title" hidden>
+      <h3 id="ruse-release-title">Dam release scenario</h3>
+      <p class="note" role="status">Loading the mapped Danube reach…</p>
+    </section>
     <section class="card src" id="src"></section>
     <section class="card key" id="key"></section>
     <section class="card rep" id="rep"></section>
@@ -230,8 +244,13 @@ function applyBoards(){for(const [id] of [...BOARDS,...TAGUS_BOARDS])$(id)?.clas
   const boards=app.classList.contains('tagus-active')?TAGUS_BOARDS:BOARDS;
   $('bmPop').innerHTML=boards.map(([id,n])=>`<label><input type="checkbox" data-b="${id}" ${hiddenB.has(id)?'':'checked'}>${n}</label>`).join('')+`<div class="note">Hidden boards stay hidden next time you open the page.</div>`}
 $('bmT').onclick=()=>{const o=$('bmenu').classList.toggle('open');$('bmT').setAttribute('aria-expanded',o)};
+function setCaseMenu(open){$('caseMenu').classList.toggle('open',open);$('caseMenuButton').setAttribute('aria-expanded',open)}
+$('caseMenuButton').onclick=()=>setCaseMenu(!$('caseMenu').classList.contains('open'));
+$('caseMenu').addEventListener('keydown',event=>{if(event.key==='Escape'){setCaseMenu(false);$('caseMenuButton').focus()}});
+$('bTagus').addEventListener('click',()=>setCaseMenu(false));
+$('bKakCase').addEventListener('click',()=>setCaseMenu(false));
 $('bmPop').addEventListener('change',e=>{const i=e.target.closest('input');if(!i)return;if(i.checked)hiddenB.delete(i.dataset.b);else hiddenB.add(i.dataset.b);applyBoards()});
-document.addEventListener('click',e=>{const h=e.target.closest('[data-hide]');if(h){hiddenB.add(h.dataset.hide);applyBoards();return}if(!e.target.closest('#bmenu'))$('bmenu').classList.remove('open');if(!e.target.closest('#smenu'))$('smenu').classList.remove('open');if(!e.target.closest('#lmenu'))$('lmenu').classList.remove('open')});
+document.addEventListener('click',e=>{const h=e.target.closest('[data-hide]');if(h){hiddenB.add(h.dataset.hide);applyBoards();return}if(!e.target.closest('#bmenu'))$('bmenu').classList.remove('open');if(!e.target.closest('#smenu'))$('smenu').classList.remove('open');if(!e.target.closest('#lmenu'))$('lmenu').classList.remove('open');if(!e.target.closest('#caseMenu, #qres'))setCaseMenu(false)});
 const H3=(id,title,extra='')=>`<h3><span>${title}</span>${extra}<button class="x" data-hide="${id}" aria-label="Hide this board" title="Hide this board">–</button></h3>`;
 window.addEventListener('tagus-boards-changed',applyBoards);
 applyBoards();
@@ -587,7 +606,7 @@ function mappedDamFlow(d) {
 const damWarn=(i,ai)=>{const evs=[];(ai===undefined?[...selA]:[ai]).forEach(a=>A[a].ev.forEach(e=>{if(e.dam===i&&e.kind==='loss')evs.push(Object.assign({ai:a},e))}));return evs.sort((a,b)=>b.mag-a.mag)[0]};
 function basinAlerts(i){const d=D[i],out=[];[...selA].forEach(ai=>A[ai].ev.forEach(e=>{if(e.dam===i)return out.push(Object.assign({ai,pos:'At the dam',km:0},e));
   if(e.sys!==d.sys||d.sys<0)return;const k=dnKm(d,e.u,e.v);out.push(Object.assign({ai,pos:k!==null?`${Math.round(k)} km downstream`:'Upstream or tributary',km:k!==null?k:-1},e))}));return out.sort((a,b)=>b.mag-a.mag)}
-function renderOp(){const el=$('op');if(mode!=='op'){el.hidden=true;return}el.hidden=false;
+function renderOp(){const el=$('op');if(mode!=='op'||sel?.type==='site'){el.hidden=true;return}el.hidden=false;
   if(sel?.dam===undefined){
     el.innerHTML=H3('op','Dam operator')+'<div class="note">Choose a dam on the map to inspect its connected river and towns.</div>';
     return;
@@ -664,7 +683,7 @@ function recolor(){const hi=[.86,1,.97],base=[.2,.84,.76];const selSys=(sel&&sel
 function systemInfo(sys){const rs=rv.filter(r=>r.c===sys);const names=[...new Set(rs.filter(r=>r.n).sort((a,b)=>a.r-b.r).map(r=>r.n))];let km=0;rs.forEach(r=>{for(let k=0;k<r.p.length-2;k+=2){const [a,b]=ll(r.p[k],r.p[k+1]),[c,d]=ll(r.p[k+2],r.p[k+3]);km+=Math.hypot((c-a)*111,(d-b)*111*Math.cos(a*Math.PI/180))}});
   return{names,km,lakes:lakeSys.filter(s=>s===sys).length,dams:D.filter(d=>d.sys===sys)}}
 const bboxOf=list=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;list.forEach(([u,v])=>{a=Math.min(a,u);b=Math.min(b,v);c=Math.max(c,u);d=Math.max(d,v)});return[a,b,c,d]};
-function select(s,fly=true){const wasKak=sel?.type==='kak';sel=s;if(wasKak&&s?.type!=='kak'&&kak.play){clearInterval(kak.play);kak.play=null}if(s?.dam!==undefined&&mode==='op'&&opDam!==s.dam){opDam=s.dam;resetOperatorRecipients()}drawDown(s&&s.dam!==undefined?s.dam:-1);recolor();renderDet();renderSrc();renderSum();renderSite();renderOp();labelHTML();if(wasKak!==(s?.type==='kak'))drawTL();if(s&&fly){let pts=[];
+function select(s,fly=true){const wasKak=sel?.type==='kak';sel=s;syncRuseStudy();if(wasKak&&s?.type!=='kak'&&kak.play){clearInterval(kak.play);kak.play=null}if(s?.dam!==undefined&&mode==='op'&&opDam!==s.dam){opDam=s.dam;resetOperatorRecipients()}drawDown(s&&s.dam!==undefined?s.dam:-1);recolor();renderDet();renderSrc();renderSum();renderSite();renderOp();labelHTML();if(wasKak!==(s?.type==='kak'))drawTL();if(s&&fly){let pts=[];
   if(s.type==='kak'){pts=[uvOf(32.35,47.0),uvOf(34.1,46.5)]}
   else if(s.type==='dam'){const d=D[s.dam];pts=[[d.u-.03,d.v-.03],[d.u+.03,d.v+.03]];if(d.ds){const p=d.ds.p,lim=d.ds.cum.findIndex(k=>k>70);for(let k=0;k<(lim<0?p.length/2:lim);k+=4)pts.push([p[k*2],p[k*2+1]])}}
   else if(s.type==='site'){pts=[[site.box[0],site.box[1]],[site.box[2],site.box[3]]]}
@@ -680,8 +699,86 @@ const dirOf=()=>is2d?new THREE.Vector3(0,1,.0008):new THREE.Vector3(.1,.72,.68).
 function flyBox([a,b,c,d],k=1.5){const t=new THREE.Vector3(X((a+c)/2),0,Z((b+d)/2));const span=Math.max((c-a)*SX,(d-b)*SZ,1.2);flyTo(t,t.clone().add(dirOf().multiplyScalar(span*k+1)))}
 let is2d=false;
 function setDim(two){is2d=two;$('b3d').setAttribute('aria-pressed',!two);$('b2d').setAttribute('aria-pressed',two);ctl.enableRotate=!two;const t=ctl.target.clone(),d=cam.position.distanceTo(t);flyTo(t,t.clone().add(dirOf().multiplyScalar(d)))}
+
+const ruseReleasePanel=$('ruse-release');
+const ruseRouteOverlay=$('ruse-route-overlay');
+const ruseRouteLabels=[...ruseRouteOverlay.querySelectorAll('[data-ruse-end]')];
+let ruseRelease=null,ruseReleaseLoading=null,ruseRouteLine=null,ruseRouteEndpoints=[];
+
+function syncRuseStudy() {
+  const active=sel?.type==='site';
+  $('bRuse').setAttribute('aria-pressed',String(active));
+  app.classList.toggle('ruse-active',active);
+  $('src').classList.toggle('case-source',active);
+  ruseReleasePanel.hidden=!active;
+  if(!active){
+    hideRuseReach();
+    ruseRelease?.resetMapButton();
+    return;
+  }
+  if(ruseRelease||ruseReleaseLoading)return;
+  const status=ruseReleasePanel.querySelector('[role="status"]');
+  status.textContent='Loading the mapped Danube reach…';
+  ruseReleaseLoading=import('./ruse-release.mjs?v=1')
+    .then(({mountRuseRelease})=>mountRuseRelease(ruseReleasePanel,{showReach:showRuseReach,showLocal:showRuseLocal}))
+    .then(release=>{ruseRelease=release})
+    .catch(()=>{status.textContent='The mapped river reach could not be loaded. Reopen the case to try again.'})
+    .finally(()=>{ruseReleaseLoading=null});
+}
+
+function ruseRoutePoint([lon,lat]) {
+  const [u,v]=uvOf(lon,lat);
+  return [X(u),Math.max(0,hAny(u,v))*EX+.28,Z(v)];
+}
+
+function showRuseReach(route) {
+  if(sel?.type!=='site')return;
+  if(!ruseRouteLine){
+    const positions=route.coordinates.map(ruseRoutePoint);
+    const segments=positions.slice(1).flatMap((point,index)=>[...positions[index],...point]);
+    ruseRouteLine=mkLines(segments,null,3,.95);
+    ruseRouteLine.material.color.set(0xffc680);
+    ruseRouteLine.material.depthTest=false;
+    ruseRouteLine.material.resolution.set(stage.clientWidth,stage.clientHeight);
+    ruseRouteLine.renderOrder=8;
+    ruseRouteEndpoints=[positions[0],positions.at(-1)];
+  }
+  ruseRouteLine.visible=true;
+  ruseRouteOverlay.hidden=false;
+  fitRiverExtent(route.coordinates,ruseViewport());
+}
+
+function hideRuseReach() {
+  ruseRouteOverlay.hidden=true;
+  if(ruseRouteLine)ruseRouteLine.visible=false;
+}
+
+function showRuseLocal() {
+  hideRuseReach();
+  flyBox(site.box,.95);
+}
+
+function placeRuseRouteLabels() {
+  if(ruseRouteOverlay.hidden)return;
+  const {left,top,right,bottom}=ruseViewport();
+  for(const [index,label] of ruseRouteLabels.entries()){
+    const [x,y,z]=toScreen(...ruseRouteEndpoints[index]);
+    label.hidden=z < -1 || z > 1 || x < left || x > right || y < top || y > bottom;
+    label.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  }
+}
 window.dam={flyBox:(b,k)=>flyBox(b,k),siteZoom:(fx,fy,f)=>{const [a,b,c,d]=site.box,w=(c-a)*f,h=(d-b)*f,x=a+(c-a)*fx,y=b+(d-b)*fy;flyBox([x-w/2,y-h/2,x+w/2,y+h/2],1.1)},pickRiver:(x,y)=>pickRiver(x,y),zoomSpot:r=>zoomSpot(r),selectSys:(c,n)=>selectSys(c,n),selectSite,selectKak,setMode,selectDam:i=>selectDam(i),setDim:t=>setDim(t),applyBoards};if(location.hash==='#op')setTimeout(()=>setMode('op'),200);if(location.hash==='#kak')setTimeout(selectKak,200);if(location.hash==="#ruse")setTimeout(selectSite,200);if(location.hash==="#2d")setTimeout(()=>setDim(true),200);
 $('bMon').onclick=()=>setMode('mon');$('bOp').onclick=()=>setMode('op');$('b3d').onclick=()=>setDim(false);$('b2d').onclick=()=>setDim(true);
+$('bRuse').onclick=()=>{
+  const wasTagus=app.classList.contains('tagus-active');
+  if(wasTagus)window.dispatchEvent(new Event('tagus-exit-request'));
+  if(!wasTagus&&sel?.type==='site'){select(null);return}
+  setMode('mon');selectSite();
+};
+$('bKakCase').onclick=()=>{
+  if(app.classList.contains('tagus-active'))window.dispatchEvent(new Event('tagus-exit-request'));
+  selectKak();
+};
 
 // ---------- picking
 const sp=new THREE.Vector3();
@@ -923,7 +1020,7 @@ function choose(x){
   if(!x)return;
   $('qres').classList.remove('open');$('q').value=x.n;
   if(x.k==='tagus'){
-    if(tagusView)window.dispatchEvent(new Event('tagus-fit-case'));else $('bTagus').focus();
+    if(tagusView)window.dispatchEvent(new Event('tagus-fit-case'));else{setCaseMenu(true);$('bTagus').focus()}
     return;
   }
   if(tagusView)window.dispatchEvent(new Event('tagus-exit-request'));
@@ -1004,11 +1101,9 @@ function removeTagusFrame() {
   layer.material.dispose();
   tagusView.imageLayer=null;
 }
-function tagusViewport() {
+function caseViewport(leftVisible,rightVisible) {
   const map=stage.getBoundingClientRect();
   if (matchMedia('(max-width: 1000px)').matches) return {left:0,top:0,right:map.width,bottom:map.height};
-  const leftVisible=[...$('tagus-left').children].some(board=>board.getClientRects().length);
-  const rightVisible=!!$('tagus').getClientRects().length;
   return {
     left:leftVisible?$('colL').getBoundingClientRect().right-map.left:0,
     right:rightVisible?$('colR').getBoundingClientRect().left-map.left:map.width,
@@ -1016,7 +1111,15 @@ function tagusViewport() {
     bottom:$('tl').getClientRects().length?$('tl').getBoundingClientRect().top-map.top:map.height,
   };
 }
-function fitTagusExtent(positions,local=false) {
+function tagusViewport() {
+  return caseViewport([...$('tagus-left').children].some(board=>board.getClientRects().length),!!$('tagus').getClientRects().length);
+}
+
+function ruseViewport() {
+  return caseViewport(...['colL','colR'].map(id=>[...$(id).children].some(board=>board.getClientRects().length)));
+}
+
+function fitRiverExtent(positions,viewport,local=false) {
   const width=stage.clientWidth;
   const height=stage.clientHeight;
   if (!positions.length || !width || !height) return;
@@ -1030,7 +1133,6 @@ function fitTagusExtent(positions,local=false) {
   const right=new THREE.Vector3().crossVectors(cam.up,direction).normalize();
   const up=new THREE.Vector3().crossVectors(direction,right);
   const halfFov=Math.tan(cam.fov*Math.PI/360);
-  const viewport=tagusViewport();
   const clearWidth=viewport.right-viewport.left,clearHeight=viewport.bottom-viewport.top;
   const marginX=Math.min(76,clearWidth*.13);
   const marginY=Math.min(88,clearHeight*(local?.12:.22));
@@ -1057,13 +1159,13 @@ function fitTagusExtent(positions,local=false) {
 }
 function fitTagus(assets) {
   tagusFocusRequest++;
-  fitTagusExtent(assets.map(asset=>[asset.lon,asset.lat]));
+  fitRiverExtent(assets.map(asset=>[asset.lon,asset.lat]),tagusViewport());
 }
 function fitTagusTown(place) {
   const [lon,lat]=place.center;
   const [west,south,east,north]=place.bounds;
   const dx=Math.min(.013,lon-west,east-lon),dy=Math.min(.010,lat-south,north-lat);
-  fitTagusExtent([[lon-dx,lat-dy],[lon+dx,lat+dy]],true);
+  fitRiverExtent([[lon-dx,lat-dy],[lon+dx,lat+dy]],tagusViewport(),true);
 }
 window.tagusMap = {
   enter(assets,settlements=[]) {
@@ -1100,7 +1202,7 @@ window.tagusMap = {
   },
   fitFrame([west,south,east,north]) {
     tagusFocusRequest++;
-    fitTagusExtent([[west,south],[east,north]]);
+    fitRiverExtent([[west,south],[east,north]],tagusViewport());
   },
   project(lon,lat) {
     const [u,v]=uvOf(lon,lat);
@@ -1173,10 +1275,10 @@ const sstep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-
   if(euPts){const zs=1-sstep(40,160,dist);euPts.material.uniforms.zs.value=zs;euPts.visible=!!layers.dams&&dist<170;euLines.visible=!!layers.dams&&dist<45}
   cam.near=Math.max(.004,dist*.01);cam.far=dist*12+800;cam.updateProjectionMatrix();TU.fogN.value=dist*1.4;TU.fogF.value=dist*3.2+200;
   if(!site.loaded&&Math.hypot(ctl.target.x-X(site.u),ctl.target.z-Z(site.v))<40&&dist<80)loadSite();
-  renderer.render(scene,cam);placeLabels();requestAnimationFrame(loop)})();
+  renderer.render(scene,cam);placeLabels();placeRuseRouteLabels();requestAnimationFrame(loop)})();
 }
 }
 </script>
-<script type="module" src="tagus-app.mjs?v=case-boards-1"></script>
+<script type="module" src="tagus-app.mjs?v=ruse-case-1"></script>
 </body>
 </html>

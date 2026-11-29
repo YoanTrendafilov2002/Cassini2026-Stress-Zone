@@ -1,6 +1,6 @@
 # tanDAM
 
-Explore European dams and replay the February 2026 Tagus flood with archived river readings, Sentinel imagery, and release scenarios.
+Explore European dams, compare Sentinel imagery, and try a release scenario for Ruse–Giurgiu.
 
 ## Run locally
 
@@ -8,10 +8,11 @@ Explore European dams and replay the February 2026 Tagus flood with archived riv
 python -m http.server 8000 --bind 127.0.0.1 --directory site
 ```
 
-Open [the Europe map](http://127.0.0.1:8000/) and select **Tagus Case Study** to enter the replay. Shortcuts include `#ruse`, `#kak`, `#op`, and `#2d`. Cloudflare Pages can serve `site/` directly with no build command.
+Open [the Europe map](http://127.0.0.1:8000/) and select **Ruse–Giurgiu Case Study**. Find Tagus and Kakhovka under **Other cases**. Cloudflare Pages can serve `site/` directly with no build command.
 
 ## Demo
 
+- **Ruse–Giurgiu** combines the archived Sentinel-2 scenes and 3D waterfront with a one-slider Iron Gate II release scenario. [Routing fit](docs/ruse-release-calibration.md) · [Mapped reach](docs/ruse-release-route.md)
 - **Monitor** replays 1–8 February 2026 with archived flows and 38 Sentinel-1 scenes. Use the bottom timeline, scene swipe, or a town pin. [Satellite sources](docs/tagus-story.md) · [3D buildings](docs/tagus-buildings.md) · [Terrain](docs/tagus-terrain.md)
 - **Dam operator** compares release scenarios along the Tagus. Pick a preset or adjust each dam, then play the result down the river. Travel times and flow changes are illustrative estimates. [Model and data](docs/tagus-model.md) · [River trace](docs/tagus-river-route.md)
 - The presentation starts in Europe and visits Kardzhali, Iron Gate, and Ruse. [Demo walkthrough](docs/tandam-demo.md)

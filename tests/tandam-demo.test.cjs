@@ -66,6 +66,7 @@ test('Europe overview, pass comparison and local downstream warning demo', { ski
   await page.waitForFunction(() => !!window.dam);
   await assertText(page, '#sum', 'All Europe');
   assert.equal(await page.locator('#tagus').isHidden(), true);
+  assert.equal(await page.locator('#ruse-release').isHidden(), true);
   assert.match(await page.locator('#tlread').innerText(), /Sentinel-2 optical.*Sentinel-1 SAR/);
   assert.match(await page.locator('#rep').innerText(), /simulated/i);
 
@@ -105,8 +106,28 @@ test('Europe overview, pass comparison and local downstream warning demo', { ski
 
   // The Ruse fixture uses two archived masks in the same presentation shell.
   await page.locator('#bMon').click();
-  await page.locator('#q').fill('Ruse');
-  await page.locator('#qres').getByRole('button', { name: /Danube at Ruse/i }).click();
+  const ruseCase = page.getByRole('button', { name: 'Ruse–Giurgiu Case Study', exact: true });
+  await ruseCase.click();
+  assert.equal(await ruseCase.getAttribute('aria-pressed'), 'true');
+  const release = page.locator('#ruse-release');
+  const sharedRoute = page.locator('#ruse-route-overlay');
+  const releaseSlider = release.getByRole('slider', { name: /Extra release at Iron Gate II/ });
+  await releaseSlider.waitFor();
+  assert.equal(await release.locator('output').textContent(), '250 m³/s');
+  const outputTrace = release.locator('.ruse-plot-flow');
+  const before = await outputTrace.getAttribute('d');
+  await releaseSlider.press('End');
+  assert.equal(await release.locator('output').textContent(), '500 m³/s');
+  assert.notEqual(await outputTrace.getAttribute('d'), before);
+  assert.match(await release.getByRole('img').getAttribute('aria-label'), /368 km.*46 hours.*260 m³\/s/);
+  await release.getByRole('button', { name: 'Show river reach' }).click();
+  await sharedRoute.locator('[data-ruse-end="upstream"] b').waitFor();
+  await sharedRoute.locator('[data-ruse-end="downstream"] b').waitFor();
+  await release.getByRole('button', { name: 'Return to Ruse–Giurgiu' }).click();
+  assert.ok(await sharedRoute.isHidden());
+  await releaseSlider.press('Home');
+  assert.equal(await release.locator('output').textContent(), '0 m³/s');
+  assert.match(await release.getByRole('img').getAttribute('aria-label'), /extra release is zero/);
   const dates = page.locator('#site #sc circle[data-i]');
   await dates.nth(0).click();
   assert.match(await page.locator('#src').innerText(), /Sentinel-2 optical.*1 Apr 2026/s);
@@ -120,8 +141,9 @@ test('Europe overview, pass comparison and local downstream warning demo', { ski
   await timeline.getByRole('button', { name: 'Latest', exact: true }).click();
   assert.match(await page.locator('#sum').innerText(), /No archived Ruse–Giurgiu Sentinel-2 scenes selected/);
 
-  await page.locator('#q').fill('Kakhovka dam breach');
-  await page.locator('#qres').getByRole('button', { name: /Kakhovka dam breach/i }).click();
+  await page.getByRole('button', { name: 'Other cases', exact: true }).click();
+  await page.getByRole('button', { name: 'Kakhovka Case Study', exact: true }).click();
+  assert.ok(await release.isHidden());
   assert.match(await page.locator('#src').innerText(), /Sentinel-1 radar.*9 Jun 2023/s);
   assert.deepEqual(await page.locator('#sum .kpis b').allTextContents(), ['1560.6', '195.4', '309.6']);
   assert.match(await page.locator('#tlread').innerText(), /Europe timeline.*Kakhovka/);
