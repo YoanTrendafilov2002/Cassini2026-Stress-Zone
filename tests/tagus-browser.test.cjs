@@ -45,6 +45,12 @@ async function open(context, route) {
   return { page, pageErrors };
 }
 
+async function openTagus(context) {
+  const result = await open(context, '');
+  await result.page.getByRole('button', { name: 'Tagus', exact: true }).click();
+  return result;
+}
+
 async function waitForText(page, selector, text) {
   await page.waitForFunction(({ selector, text }) =>
     document.querySelector(selector)?.textContent.includes(text),
@@ -88,7 +94,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
   await t.test('desktop keyboard state, availability and two-dam comparison', async () => {
     const context = await createContext(browser, { viewport: { width: 1440, height: 900 } });
     try {
-      const { page, pageErrors } = await open(context, '#tagus');
+      const { page, pageErrors } = await openTagus(context);
       await page.locator('#tagus h1').waitFor();
       await page.waitForFunction(() => !!window.tagusMap);
       await page.locator('#tagus-native-timeline').waitFor();
@@ -430,7 +436,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
       reducedMotion: 'no-preference',
     });
     try {
-      const { page, pageErrors } = await open(context, '#tagus');
+      const { page, pageErrors } = await openTagus(context);
       await page.locator('#tagus h1').waitFor();
       await page.locator('#bOp').click();
       await page.locator('[data-action="preset"]').click();
@@ -572,7 +578,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
       if (path.includes('/data/tagus/story/')) storyRequests.push(path);
     });
     try {
-      const { page, pageErrors } = await open(context, '#tagus');
+      const { page, pageErrors } = await openTagus(context);
       await page.locator('#tagus h1').waitFor();
       await page.waitForFunction(() => window.__damReady === 1);
       const known = page.getByRole('button', { name: 'Known at the time', exact: true });
@@ -650,7 +656,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
       if (response.ok()) buildingResponses.add(new URL(response.url()).pathname.slice(1));
     });
     try {
-      const { page, pageErrors } = await open(context, '#tagus');
+      const { page, pageErrors } = await openTagus(context);
       const placePicker = page.locator('#tagus-local-place');
       const focus = page.locator('#tagus-local-focus');
       const status = page.locator('#tagus-local-status');
@@ -724,7 +730,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
       hasTouch: true,
     });
     try {
-      const { page, pageErrors } = await open(context, '#tagus');
+      const { page, pageErrors } = await openTagus(context);
       await page.locator('#tagus h1').waitFor();
       await page.locator('#tagus-native-timeline').waitFor();
       assert.ok(await page.evaluate(() => {
@@ -785,7 +791,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
     if (useWebGL) t.after(() => legacyBrowser.close());
     const context = await createContext(legacyBrowser, { viewport: { width: 1100, height: 740 }, renderWebGL: false });
     try {
-      for (const route of ['', '#op', '#kak', '#ruse', '#2d']) {
+      for (const route of ['', '#tagus', '#op', '#kak', '#ruse', '#2d']) {
         const { page, pageErrors } = await open(context, route);
         try {
           await page.waitForFunction(() => !!window.dam);
@@ -827,6 +833,20 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
               const [x, y] = window.tagusMap.project(...city);
               return Math.hypot(x - points[index][0], y - points[index][1]) < 2;
             }), { locations: cities, points: europe.points });
+          } else if (route === '#tagus') {
+            await page.waitForFunction(() => location.hash === '');
+            await waitForText(page, '#sum', 'All Europe');
+            const tagus = page.getByRole('button', { name: 'Tagus', exact: true });
+            assert.equal(await tagus.getAttribute('aria-pressed'), 'false');
+            await page.locator('#q').fill('Tagus');
+            await page.getByRole('button', { name: /Tagus–Tejo/ }).click();
+            assert.ok(await page.locator('#tagus').isHidden());
+            await tagus.press('Enter');
+            await page.locator('#tagus h1').waitFor();
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.waitForFunction(() => location.hash === '');
+            await waitForText(page, '#sum', 'All Europe');
+            assert.ok(await page.locator('#tagus').isHidden());
           } else if (route === '#op') {
             await page.locator('#op').waitFor();
             const flow = page.locator('#op .dam-flow');

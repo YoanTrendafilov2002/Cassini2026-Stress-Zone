@@ -8,7 +8,7 @@ Explore European dams and replay the February 2026 Tagus flood with archived riv
 python -m http.server 8000 --bind 127.0.0.1 --directory site
 ```
 
-Open [the Europe map](http://127.0.0.1:8000/) or go straight to [Tagus](http://127.0.0.1:8000/#tagus). Shortcuts include `#ruse`, `#kak`, `#op`, and `#2d`. Cloudflare Pages can serve `site/` directly with no build command.
+Open [the Europe map](http://127.0.0.1:8000/) and select **Tagus** to enter the replay. Shortcuts include `#ruse`, `#kak`, `#op`, and `#2d`. Cloudflare Pages can serve `site/` directly with no build command.
 
 ## Demo
 

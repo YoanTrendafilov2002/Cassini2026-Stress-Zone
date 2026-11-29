@@ -4,14 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tanDAM · EU dam change tracker</title>
-<script>
-if (location.hash !== '#tagus') {
-  const fonts = document.createElement('link');
-  fonts.rel = 'stylesheet';
-  fonts.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap';
-  document.head.append(fonts);
-}
-</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Mono:wght@400;700&amp;display=swap">
 <style>
 /* VOICE: an operations console for basin coordinators; quiet, exact, night-time
    IDEA: a graphite relief model of Europe where water glows by how often it is there, scrubbed by a satellite-pass timeline
@@ -851,7 +844,7 @@ function choose(x){
   if(!x)return;
   $('qres').classList.remove('open');$('q').value=x.n;
   if(x.k==='tagus'){
-    if(tagusView)window.dispatchEvent(new Event('tagus-fit-case'));else $('bTagus').click();
+    if(tagusView)window.dispatchEvent(new Event('tagus-fit-case'));else $('bTagus').focus();
     return;
   }
   if(tagusView)window.dispatchEvent(new Event('tagus-exit-request'));
@@ -1105,6 +1098,6 @@ const sstep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-
 }
 }
 </script>
-<script type="module" src="tagus-app.mjs?v=native-shell-2"></script>
+<script type="module" src="tagus-app.mjs?v=native-shell-3"></script>
 </body>
 </html>

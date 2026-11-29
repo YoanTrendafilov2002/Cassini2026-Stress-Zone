@@ -25,7 +25,7 @@ const nativeTimeline = mountTagusNativeTimeline(document.querySelector('#tagus-n
 let active = false;
 let mounted = null;
 let loading = null;
-let previousHash = location.hash === '#tagus' ? '' : location.hash;
+let previousHash = '';
 let selectedAsset = 'cedillo';
 let displayedFrame = null;
 let pins = [];
@@ -148,16 +148,17 @@ mapPlaybackButton.addEventListener('click', () => mounted?.toggleScenarioPlaybac
 pinLayer.append(flowOverlay, flowLegend);
 
 function openTagusRoute() {
+  previousHash = location.hash === '#tagus' ? '' : location.hash;
   history.pushState(history.state, '', '#tagus');
-  syncRoute();
+  showTagus();
 }
 
 function closeTagus() {
   returnFocus = true;
   const url = new URL(location.href);
-  url.hash = previousHash === '#tagus' ? '' : previousHash;
+  url.hash = previousHash;
   history.replaceState(history.state, '', url);
-  syncRoute();
+  hideTagus();
 }
 
 function focusCaseViewport() {
@@ -675,10 +676,12 @@ function hideTagus() {
 }
 
 function syncRoute() {
-  if (location.hash === '#tagus') showTagus();
-  else {
-    previousHash = location.hash;
+  if (location.hash !== '#tagus') {
     hideTagus();
+  } else if (!active) {
+    const url = new URL(location.href);
+    url.hash = '';
+    history.replaceState(history.state, '', url);
   }
 }
 
