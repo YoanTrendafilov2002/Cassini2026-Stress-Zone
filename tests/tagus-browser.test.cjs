@@ -47,7 +47,7 @@ async function open(context, route) {
 
 async function openTagus(context) {
   const result = await open(context, '');
-  await result.page.getByRole('button', { name: 'Tagus', exact: true }).click();
+  await result.page.getByRole('button', { name: 'Tagus Case Study', exact: true }).click();
   return result;
 }
 
@@ -836,7 +836,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
           } else if (route === '#tagus') {
             await page.waitForFunction(() => location.hash === '');
             await waitForText(page, '#sum', 'All Europe');
-            const tagus = page.getByRole('button', { name: 'Tagus', exact: true });
+            const tagus = page.getByRole('button', { name: 'Tagus Case Study', exact: true });
             assert.equal(await tagus.getAttribute('aria-pressed'), 'false');
             await page.locator('#q').fill('Tagus');
             await page.getByRole('button', { name: /Tagus–Tejo/ }).click();
