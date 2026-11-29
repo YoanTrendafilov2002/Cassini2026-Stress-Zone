@@ -1,0 +1,743 @@
+{
+  "schemaVersion": 1,
+  "title": "Tagus floods, Spain to Portugal, Feb 2026",
+  "event": "2026-01-25",
+  "layers": [
+    {
+      "name": "Reservoir",
+      "cell": 0.010000000000000002,
+      "geo": [
+        -7.15,
+        39.55,
+        -5.25,
+        40.1
+      ],
+      "mask": "data/tagus/story/reservoir/occurrence-mask.png",
+      "scenes": [
+        {
+          "d": "2025-11-17",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2025-11-17.png",
+          "stats": {
+            "referenceDate": null,
+            "waterAreaKm2": 111.39,
+            "referenceAreaKm2": null,
+            "newWaterKm2": null,
+            "lostWaterKm2": null,
+            "pairedAreaKm2": null,
+            "pairedCoveragePercent": null
+          }
+        },
+        {
+          "d": "2025-11-23",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2025-11-23.png",
+          "stats": {
+            "referenceDate": "2025-11-17",
+            "waterAreaKm2": 97.36,
+            "referenceAreaKm2": 111.39,
+            "newWaterKm2": 4.46,
+            "lostWaterKm2": 17.2,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2025-11-29",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2025-11-29.png",
+          "stats": {
+            "referenceDate": "2025-11-17",
+            "waterAreaKm2": 109.64,
+            "referenceAreaKm2": 111.39,
+            "newWaterKm2": 1.34,
+            "lostWaterKm2": 3.14,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2025-12-05",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2025-12-05.png",
+          "stats": {
+            "referenceDate": "2025-11-23",
+            "waterAreaKm2": 111.67,
+            "referenceAreaKm2": 97.36,
+            "newWaterKm2": 16.27,
+            "lostWaterKm2": 4.19,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2025-12-11",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2025-12-11.png",
+          "stats": {
+            "referenceDate": "2025-11-29",
+            "waterAreaKm2": 110.48,
+            "referenceAreaKm2": 109.64,
+            "newWaterKm2": 4.0,
+            "lostWaterKm2": 2.35,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2025-12-17",
+          "thr": -17.0,
+          "auto": -17.5,
+          "png": "data/tagus/story/reservoir/2025-12-17.png",
+          "stats": {
+            "referenceDate": "2025-12-05",
+            "waterAreaKm2": 116.92,
+            "referenceAreaKm2": 111.67,
+            "newWaterKm2": 7.93,
+            "lostWaterKm2": 2.95,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2025-12-23",
+          "thr": -17.0,
+          "auto": -16.5,
+          "png": "data/tagus/story/reservoir/2025-12-23.png",
+          "stats": {
+            "referenceDate": "2025-12-11",
+            "waterAreaKm2": 115.26,
+            "referenceAreaKm2": 110.48,
+            "newWaterKm2": 8.48,
+            "lostWaterKm2": 4.07,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2025-12-29",
+          "thr": -17.0,
+          "auto": -17.0,
+          "png": "data/tagus/story/reservoir/2025-12-29.png",
+          "stats": {
+            "referenceDate": "2025-12-17",
+            "waterAreaKm2": 121.86,
+            "referenceAreaKm2": 116.92,
+            "newWaterKm2": 5.58,
+            "lostWaterKm2": 1.89,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2026-01-04",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2026-01-04.png",
+          "stats": {
+            "referenceDate": "2025-12-23",
+            "waterAreaKm2": 102.7,
+            "referenceAreaKm2": 115.26,
+            "newWaterKm2": 2.58,
+            "lostWaterKm2": 15.38,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2026-01-10",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2026-01-10.png",
+          "stats": {
+            "referenceDate": "2025-12-29",
+            "waterAreaKm2": 120.01,
+            "referenceAreaKm2": 121.86,
+            "newWaterKm2": 2.03,
+            "lostWaterKm2": 3.7,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2026-01-16",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2026-01-16.png",
+          "stats": {
+            "referenceDate": "2026-01-04",
+            "waterAreaKm2": 106.0,
+            "referenceAreaKm2": 102.7,
+            "newWaterKm2": 5.24,
+            "lostWaterKm2": 5.66,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2026-01-22",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2026-01-22.png",
+          "stats": {
+            "referenceDate": "2026-01-10",
+            "waterAreaKm2": 94.54,
+            "referenceAreaKm2": 120.01,
+            "newWaterKm2": 0.94,
+            "lostWaterKm2": 23.13,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2026-01-28",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2026-01-28.png",
+          "stats": {
+            "referenceDate": "2026-01-16",
+            "waterAreaKm2": 65.41,
+            "referenceAreaKm2": 106.0,
+            "newWaterKm2": 3.53,
+            "lostWaterKm2": 39.43,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2026-02-03",
+          "thr": -17.0,
+          "auto": -15.0,
+          "png": "data/tagus/story/reservoir/2026-02-03.png",
+          "stats": {
+            "referenceDate": "2026-01-22",
+            "waterAreaKm2": 129.47,
+            "referenceAreaKm2": 94.54,
+            "newWaterKm2": 33.49,
+            "lostWaterKm2": 1.52,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2026-02-09",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2026-02-09.png",
+          "stats": {
+            "referenceDate": "2026-01-16",
+            "waterAreaKm2": 83.22,
+            "referenceAreaKm2": 106.0,
+            "newWaterKm2": 14.94,
+            "lostWaterKm2": 25.86,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2026-02-15",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2026-02-15.png",
+          "stats": {
+            "referenceDate": "2026-01-22",
+            "waterAreaKm2": 98.45,
+            "referenceAreaKm2": 94.54,
+            "newWaterKm2": 29.9,
+            "lostWaterKm2": 26.97,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2026-02-21",
+          "thr": -17.0,
+          "auto": -17.5,
+          "png": "data/tagus/story/reservoir/2026-02-21.png",
+          "stats": {
+            "referenceDate": "2026-01-16",
+            "waterAreaKm2": 149.8,
+            "referenceAreaKm2": 106.0,
+            "newWaterKm2": 43.55,
+            "lostWaterKm2": 0.97,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2026-02-27",
+          "thr": -17.0,
+          "auto": -16.0,
+          "png": "data/tagus/story/reservoir/2026-02-27.png",
+          "stats": {
+            "referenceDate": "2026-01-22",
+            "waterAreaKm2": 150.42,
+            "referenceAreaKm2": 94.54,
+            "newWaterKm2": 53.23,
+            "lostWaterKm2": 0.27,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        },
+        {
+          "d": "2026-03-05",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/reservoir/2026-03-05.png",
+          "stats": {
+            "referenceDate": "2026-01-16",
+            "waterAreaKm2": 139.69,
+            "referenceAreaKm2": 106.0,
+            "newWaterKm2": 31.98,
+            "lostWaterKm2": 2.09,
+            "pairedAreaKm2": 357.73,
+            "pairedCoveragePercent": 100.0
+          }
+        }
+      ],
+      "id": "reservoir",
+      "width": 1607,
+      "height": 662,
+      "maskAreaKm2": 357.73
+    },
+    {
+      "name": "Downstream",
+      "cell": 0.0225,
+      "geo": [
+        -9.1,
+        38.9,
+        -5.25,
+        40.1
+      ],
+      "mask": "data/tagus/story/downstream/occurrence-mask.png",
+      "scenes": [
+        {
+          "d": "2025-11-16",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2025-11-16.png",
+          "stats": {
+            "referenceDate": null,
+            "waterAreaKm2": 45.99,
+            "referenceAreaKm2": null,
+            "newWaterKm2": null,
+            "lostWaterKm2": null,
+            "pairedAreaKm2": null,
+            "pairedCoveragePercent": null
+          }
+        },
+        {
+          "d": "2025-11-22",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2025-11-22.png",
+          "stats": {
+            "referenceDate": "2025-11-16",
+            "waterAreaKm2": 73.395,
+            "referenceAreaKm2": 45.99,
+            "newWaterKm2": 26.865,
+            "lostWaterKm2": 1.575,
+            "pairedAreaKm2": 16726.9725,
+            "pairedCoveragePercent": 98.9174
+          }
+        },
+        {
+          "d": "2025-11-28",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2025-11-28.png",
+          "stats": {
+            "referenceDate": "2025-11-16",
+            "waterAreaKm2": 88.8525,
+            "referenceAreaKm2": 45.99,
+            "newWaterKm2": 40.32,
+            "lostWaterKm2": 1.7325,
+            "pairedAreaKm2": 16727.94,
+            "pairedCoveragePercent": 98.9232
+          }
+        },
+        {
+          "d": "2025-12-04",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2025-12-04.png",
+          "stats": {
+            "referenceDate": "2025-11-22",
+            "waterAreaKm2": 62.64,
+            "referenceAreaKm2": 73.395,
+            "newWaterKm2": 3.2625,
+            "lostWaterKm2": 10.7325,
+            "pairedAreaKm2": 16722.7425,
+            "pairedCoveragePercent": 98.8924
+          }
+        },
+        {
+          "d": "2025-12-10",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2025-12-10.png",
+          "stats": {
+            "referenceDate": "2025-11-28",
+            "waterAreaKm2": 59.6475,
+            "referenceAreaKm2": 88.8525,
+            "newWaterKm2": 4.635,
+            "lostWaterKm2": 26.325,
+            "pairedAreaKm2": 16731.1575,
+            "pairedCoveragePercent": 98.9422
+          }
+        },
+        {
+          "d": "2025-12-16",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2025-12-16.png",
+          "stats": {
+            "referenceDate": "2025-12-04",
+            "waterAreaKm2": 45.3375,
+            "referenceAreaKm2": 62.64,
+            "newWaterKm2": 2.79,
+            "lostWaterKm2": 19.08,
+            "pairedAreaKm2": 16723.62,
+            "pairedCoveragePercent": 98.8976
+          }
+        },
+        {
+          "d": "2025-12-22",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2025-12-22.png",
+          "stats": {
+            "referenceDate": "2025-12-10",
+            "waterAreaKm2": 66.015,
+            "referenceAreaKm2": 59.6475,
+            "newWaterKm2": 8.595,
+            "lostWaterKm2": 3.9375,
+            "pairedAreaKm2": 16732.62,
+            "pairedCoveragePercent": 98.9508
+          }
+        },
+        {
+          "d": "2025-12-28",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2025-12-28.png",
+          "stats": {
+            "referenceDate": "2025-12-16",
+            "waterAreaKm2": 106.29,
+            "referenceAreaKm2": 45.3375,
+            "newWaterKm2": 55.53,
+            "lostWaterKm2": 0.585,
+            "pairedAreaKm2": 16722.1575,
+            "pairedCoveragePercent": 98.889
+          }
+        },
+        {
+          "d": "2026-01-03",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2026-01-03.png",
+          "stats": {
+            "referenceDate": "2025-12-22",
+            "waterAreaKm2": 47.7,
+            "referenceAreaKm2": 66.015,
+            "newWaterKm2": 0.36,
+            "lostWaterKm2": 12.7575,
+            "pairedAreaKm2": 16733.5875,
+            "pairedCoveragePercent": 98.9566
+          }
+        },
+        {
+          "d": "2026-01-09",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2026-01-09.png",
+          "stats": {
+            "referenceDate": "2025-12-28",
+            "waterAreaKm2": 71.145,
+            "referenceAreaKm2": 106.29,
+            "newWaterKm2": 1.2375,
+            "lostWaterKm2": 33.03,
+            "pairedAreaKm2": 16723.035,
+            "pairedCoveragePercent": 98.8942
+          }
+        },
+        {
+          "d": "2026-01-15",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2026-01-15.png",
+          "stats": {
+            "referenceDate": "2026-01-03",
+            "waterAreaKm2": 62.55,
+            "referenceAreaKm2": 47.7,
+            "newWaterKm2": 15.3225,
+            "lostWaterKm2": 3.3075,
+            "pairedAreaKm2": 16732.62,
+            "pairedCoveragePercent": 98.9508
+          }
+        },
+        {
+          "d": "2026-01-21",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2026-01-21.png",
+          "stats": {
+            "referenceDate": "2026-01-09",
+            "waterAreaKm2": 30.2175,
+            "referenceAreaKm2": 71.145,
+            "newWaterKm2": 1.62,
+            "lostWaterKm2": 39.5775,
+            "pairedAreaKm2": 16721.2575,
+            "pairedCoveragePercent": 98.8837
+          }
+        },
+        {
+          "d": "2026-01-27",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2026-01-27.png",
+          "stats": {
+            "referenceDate": "2026-01-15",
+            "waterAreaKm2": 49.005,
+            "referenceAreaKm2": 62.55,
+            "newWaterKm2": 2.9025,
+            "lostWaterKm2": 17.415,
+            "pairedAreaKm2": 16731.2925,
+            "pairedCoveragePercent": 98.943
+          }
+        },
+        {
+          "d": "2026-02-02",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2026-02-02.png",
+          "stats": {
+            "referenceDate": "2026-01-21",
+            "waterAreaKm2": 43.47,
+            "referenceAreaKm2": 30.2175,
+            "newWaterKm2": 16.245,
+            "lostWaterKm2": 8.73,
+            "pairedAreaKm2": 16725.69,
+            "pairedCoveragePercent": 98.9099
+          }
+        },
+        {
+          "d": "2026-02-08",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2026-02-08.png",
+          "stats": {
+            "referenceDate": "2026-01-15",
+            "waterAreaKm2": 246.2625,
+            "referenceAreaKm2": 62.55,
+            "newWaterKm2": 181.5975,
+            "lostWaterKm2": 5.6925,
+            "pairedAreaKm2": 16730.6175,
+            "pairedCoveragePercent": 98.939
+          }
+        },
+        {
+          "d": "2026-02-14",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2026-02-14.png",
+          "stats": {
+            "referenceDate": "2026-01-21",
+            "waterAreaKm2": 157.8825,
+            "referenceAreaKm2": 30.2175,
+            "newWaterKm2": 114.75,
+            "lostWaterKm2": 1.1475,
+            "pairedAreaKm2": 16724.0925,
+            "pairedCoveragePercent": 98.9004
+          }
+        },
+        {
+          "d": "2026-02-20",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2026-02-20.png",
+          "stats": {
+            "referenceDate": "2026-01-15",
+            "waterAreaKm2": 98.9775,
+            "referenceAreaKm2": 62.55,
+            "newWaterKm2": 36.675,
+            "lostWaterKm2": 4.8375,
+            "pairedAreaKm2": 16727.985,
+            "pairedCoveragePercent": 98.9234
+          }
+        },
+        {
+          "d": "2026-02-26",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2026-02-26.png",
+          "stats": {
+            "referenceDate": "2026-01-21",
+            "waterAreaKm2": 92.6775,
+            "referenceAreaKm2": 30.2175,
+            "newWaterKm2": 59.3775,
+            "lostWaterKm2": 1.0125,
+            "pairedAreaKm2": 16721.5725,
+            "pairedCoveragePercent": 98.8855
+          }
+        },
+        {
+          "d": "2026-03-04",
+          "thr": -17.0,
+          "auto": -14.0,
+          "png": "data/tagus/story/downstream/2026-03-04.png",
+          "stats": {
+            "referenceDate": "2026-01-15",
+            "waterAreaKm2": 70.6275,
+            "referenceAreaKm2": 62.55,
+            "newWaterKm2": 15.255,
+            "lostWaterKm2": 10.7775,
+            "pairedAreaKm2": 16726.545,
+            "pairedCoveragePercent": 98.9149
+          }
+        }
+      ],
+      "id": "downstream",
+      "width": 2189,
+      "height": 933,
+      "maskAreaKm2": 16910.0325
+    }
+  ],
+  "ext": [
+    -9.1,
+    38.9,
+    -5.25,
+    40.1
+  ],
+  "landmarks": [
+    {
+      "n": "Valdecañas dam",
+      "lon": -5.612,
+      "lat": 39.779,
+      "k": "dam"
+    },
+    {
+      "n": "Alcántara dam",
+      "lon": -6.887,
+      "lat": 39.724,
+      "k": "dam"
+    },
+    {
+      "n": "Cedillo dam (border)",
+      "lon": -7.546,
+      "lat": 39.665,
+      "k": "dam"
+    },
+    {
+      "n": "Abrantes",
+      "lon": -8.198,
+      "lat": 39.463,
+      "k": "town"
+    },
+    {
+      "n": "Constância",
+      "lon": -8.337,
+      "lat": 39.478,
+      "k": "town"
+    },
+    {
+      "n": "Santarém",
+      "lon": -8.686,
+      "lat": 39.236,
+      "k": "town"
+    },
+    {
+      "n": "Vila Franca de Xira",
+      "lon": -8.989,
+      "lat": 38.956,
+      "k": "town"
+    },
+    {
+      "n": "SPAIN",
+      "lon": -7.0,
+      "lat": 39.4,
+      "k": "country"
+    },
+    {
+      "n": "PORTUGAL",
+      "lon": -8.2,
+      "lat": 39.8,
+      "k": "country"
+    }
+  ],
+  "case": {
+    "multi": true,
+    "fullres": true,
+    "nearest": true,
+    "nopct": true,
+    "marks": [
+      [
+        "2026-02-06",
+        "flood peak 6 Feb (Almourol)"
+      ]
+    ],
+    "evdate": "2026-01-25",
+    "title": "Tagus floods, Spain to Portugal, Feb 2026",
+    "noteRes": "media-reported, sources differ: Alcántara level rose from 196 m (19 Jan) to over 207 m (1 Feb), volume about 1,465 to 2,223 of 3,160 hm³, and kept filling into March - it was not emptied",
+    "statbox": [
+      -9.1,
+      38.9,
+      -7.1,
+      39.75
+    ],
+    "outlineTxt": "the water outline seen before the storms",
+    "cadence": "about every 6 days for each viewing angle (the reservoir and river layers come from two different passes, one day apart)",
+    "foot": "What this map can and cannot show: radar shows where water is, not where it came from. Dates and flows are not measured here; they come from Portuguese civil protection and Lusa (alert raised 5 Feb; Almourol peak 9,057 m³/s at 01:00 on 6 Feb), the Spanish Tagus basin authority via Lusa (Cedillo discharge about 3,900 m³/s on 6 Feb, already falling) and Spanish media for reservoir levels. The flow at Almourol also includes Portuguese dams (Fratel, Pracana, Castelo de Bode on the Zêzere) and rain in Portugal itself, so the share caused by Spanish releases cannot be read from this map. Between the Spanish dams and Abrantes the Tagus runs in a narrow valley that 100 m radar cannot resolve, so almost no new water shows there; flooding appears from Constância downstream, and the link to the Spanish releases rests on the reported discharges, not on this radar.",
+    "event": "the storm chain began (25 Jan)",
+    "resTitle": "Spanish reservoir cascade (Valdecañas to Cedillo)",
+    "resQ": "radar water surface, with reported dam levels",
+    "downTitle": "Tagus valley in Portugal",
+    "downQ": "new water vs. before, whole box (Tagus, Zêzere, small streams, reservoirs; mostly Portuguese side)",
+    "dvUnit": "km² of new water (lower bound)",
+    "lowerNote": " · lower bound: ESA, citing Copernicus EMS, reported more than 64,000 ha flooded at Salvaterra de Magos by 8 Feb (reported figure, area not specified here); this radar count is smaller because of 100 m pixels, the box edges and the 3 dB change rule",
+    "btn": [
+      "Whole river",
+      "Spanish reservoirs",
+      "Border & Abrantes",
+      "Santarém floodplain"
+    ],
+    "view": [
+      -9.05,
+      38.95,
+      -7.15,
+      39.75
+    ],
+    "flow": [
+      [
+        "→ Tagus flows from Spain into Portugal",
+        -7.85,
+        39.5
+      ],
+      [
+        "Alcántara reservoir",
+        -6.6,
+        40.0
+      ]
+    ]
+  },
+  "g0": 8.0,
+  "gstep": 0.5,
+  "source": {
+    "attachment": "story_stepA.html",
+    "attachmentSha256": "52a306e74d45e0dd9ea13f39a6635b6fd6df42dfbb9429f2764947196f92d0a7",
+    "sensor": "Copernicus Sentinel-1 radar",
+    "timePrecision": "day",
+    "sceneProductIds": null,
+    "publicAvailability": null,
+    "minimumChangeDb": 3.0,
+    "defaultThresholdDb": -17,
+    "autoFieldNote": "Saved threshold (thr) drives the original story. The auto field preserves its alternate candidate metadata.",
+    "referenceRule": "Earlier same-pass phase inferred from dates, with the latest earlier scene as fallback. Scenes without an earlier reference retain water area only.",
+    "scope": "User-supplied retrospective scenes and occurrence masks. Product identifiers, acquisition times, orbit metadata and publication times were unspecified."
+  }
+}

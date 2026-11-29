@@ -1,0 +1,40 @@
+{
+  "tiles": [
+    3903,
+    3116,
+    8,
+    2,
+    13
+  ],
+  "bounds": [
+    -8.4814453125,
+    39.43619299931408,
+    -8.1298828125,
+    39.50404070558415
+  ],
+  "rasterPixels": [
+    2048,
+    512
+  ],
+  "meshPixels": [
+    410,
+    103
+  ],
+  "gridSpacingMetres": 14.8,
+  "meshSpacingMetres": 73.8,
+  "heightEncoding": "Elevation metres = R × 256 + G − 1000",
+  "elevation": {
+    "name": "Mapzen Terrain Tiles (Terrarium)",
+    "url": "https://registry.opendata.aws/terrain-tiles/",
+    "attribution": "Mapzen Terrain Tiles, produced using Copernicus EU-DEM data funded by the European Union",
+    "termsUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+    "tileSourceMetadata": [
+      "eudem/eudem_dem_5deg_n35w010.tif"
+    ]
+  },
+  "water": {
+    "name": "JRC Global Surface Water Occurrence 1984–2021",
+    "attribution": "Source: EC JRC/Google",
+    "url": "https://global-surface-water.appspot.com/download"
+  }
+}

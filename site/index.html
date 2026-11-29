@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tanDAM · EU dam change tracker</title>
+<script>
+if (location.hash !== '#tagus') {
+  const fonts = document.createElement('link');
+  fonts.rel = 'stylesheet';
+  fonts.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap';
+  document.head.append(fonts);
+}
+</script>
+<style>
+/* VOICE: an operations console for basin coordinators; quiet, exact, night-time
+   IDEA: a graphite relief model of Europe where water glows by how often it is there, scrubbed by a satellite-pass timeline
+   PICTURE: real terrain (AWS Terrain Tiles), JRC water occurrence as teal gradients, Ruse–Giurgiu as a detailed site with real Sentinel-2 masks and Overture buildings
+   COLOUR and TYPE: four accents only. Teal #33d6c2 = water, yellow-green #c9f562 = detected change, amber #ffb454 = alert/downstream, greys = UI, labels, cities, selection ramp teal-green to light yellow, coral #ff6b7a for drying; Inter with Space Mono for figures
+   LAYOUT: Focus: full-bleed map, source + report top left, drawer on the right, timeline across the bottom; every board can be hidden */
+:root{color-scheme:dark;--teal:#33d6c2;--blue:#9ff3e6;--amber:#ffb454;--dry:#c9f562;--chg:#c9f562;--ui:#c9ced6;--ink:#e9eef6;--mute:#8d96a5;--line:#ffffff1c;--card:rgba(10,12,16,.86);--mono:"Space Mono",ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:#000;color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#app{position:relative;height:100vh;min-height:680px;overflow:hidden;background:#0a0b0d}
+#stage{position:absolute;inset:0}
+#stage canvas{display:block;width:100%!important;height:100%!important}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.lb{position:absolute;left:0;top:0;white-space:nowrap;text-shadow:0 0 4px #000,0 0 10px #000}
+.lb.basin{color:#5ee6d4e6;font:11px var(--mono);text-transform:uppercase;letter-spacing:.04em}
+.lb.city{color:#e9eef6d8;font-size:12px}
+.lb.city::before{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;background:#fff;margin-right:5px;vertical-align:middle}
+.lb.dam{color:#fff;font-size:12px}.lb.dam small{color:var(--mute);margin-left:6px}
+.co{position:absolute;left:0;top:0}
+.co svg{position:absolute;left:0;top:0;overflow:visible}
+.co .box{position:absolute;width:230px;padding:8px 10px;border-radius:10px;background:rgba(8,10,14,.9);border:1px solid #ffffff26;font-size:12px;cursor:pointer;pointer-events:auto}
+.co .box b{display:block;font-size:12.5px;font-weight:600}
+.bar{position:absolute;z-index:6;left:0;right:0;top:0;height:64px;display:flex;align-items:center;gap:8px;padding:0 16px;background:linear-gradient(#000c,#0000)}
+.bar .nm{font-weight:600;font-size:15px;white-space:nowrap}
+.bar .sp{flex:1}
+.search{position:relative;width:min(340px,24vw);flex:0 1 auto}
+.bar>*{flex-shrink:0}.bar .search,.bar .sp{flex-shrink:1}
+.ico{display:inline-flex;align-items:center;gap:6px}.ico svg{width:15px;height:15px}
+.lay h4{margin:10px 0 2px;font:700 10.5px var(--mono);color:var(--mute);text-transform:uppercase;letter-spacing:.05em}.lay h4:first-child{margin-top:0}
+.menu .pop.lay{width:290px;max-height:70vh;overflow:auto}
+.menu.open .pop.lay{display:block}
+.lb.cl{height:18px;padding:0 5px;border-radius:9px;background:#0d0f1399;border:1px solid #c9ced638;color:#aab1bc;font:600 10px/16px var(--mono);text-align:center;box-sizing:border-box;pointer-events:none}
+.clk{display:inline-block;min-width:18px;height:16px;padding:0 4px;border-radius:8px;border:1px solid #c9ced64d;color:#c9ced6;font:600 10px/14px var(--mono);text-align:center;box-sizing:border-box}
+.srcm{border:1px solid #9ff3e633;background:#9ff3e60d;border-radius:10px;padding:10px 11px;margin:2px 0 8px}
+.srcm .sl{font-size:13px;color:var(--ink);line-height:1.5}.srcm .sl b{color:var(--blue);font-weight:600}
+.pass{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.pass>div{display:flex;flex-direction:column;gap:1px}
+.pass span{font:600 10px var(--mono);color:var(--mute);text-transform:uppercase;letter-spacing:.05em}.pass b{font-size:15px;color:var(--ink)}.pass em{font-style:normal;font-size:11px;color:var(--mute)}
+.card.src details summary,.card.src details dl{font-size:11.5px}
+.search input{width:100%;height:40px;border-radius:10px;border:1px solid #ffffff2a;background:rgba(10,12,16,.85);color:var(--ink);padding:0 12px 0 34px;font:inherit;font-size:14px}
+.search::before{content:"";position:absolute;left:12px;top:13px;width:10px;height:10px;border:2px solid var(--mute);border-radius:50%}
+.search ul{position:absolute;top:44px;left:0;right:0;margin:0;padding:4px;list-style:none;background:#0d0f13;border:1px solid #ffffff22;border-radius:10px;max-height:320px;overflow:auto;z-index:9;display:none}
+.search ul.open{display:block}
+.search li button{all:unset;display:flex;justify-content:space-between;gap:8px;width:100%;padding:7px 10px;border-radius:8px;cursor:pointer;box-sizing:border-box}
+.search li button:hover,.search li button.act{background:#ffffff12}
+.search li small{color:var(--mute)}
+.tg{display:flex;border-radius:10px;overflow:hidden;border:1px solid #ffffff2a;background:rgba(10,12,16,.85)}
+.tg button{min-height:38px;padding:0 11px;border:0;background:transparent;font-size:13px}
+.tg button[aria-pressed=true]{background:rgba(51,214,194,.08);color:var(--teal);box-shadow:inset 0 -2px 0 var(--teal)}
+.btn{min-height:38px;padding:0 11px;border-radius:10px;border:1px solid #ffffff2a;background:rgba(10,12,16,.85);font-size:13px}
+.menu{position:relative}
+.menu .pop{position:absolute;right:0;top:44px;width:230px;padding:8px 10px;background:#0d0f13;border:1px solid #ffffff26;border-radius:12px;display:none;z-index:9}
+.menu.open .pop{display:block}
+.menu .pop label{display:flex;align-items:center;gap:8px;min-height:32px;font-size:13px;cursor:pointer}
+.menu .pop input{width:16px;height:16px;accent-color:var(--ui)}
+.menu .pop .note{margin-top:4px}
+.off{display:none!important}
+.col{position:absolute;z-index:3;display:flex;flex-direction:column;gap:10px;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ffffff22 transparent}
+#colL{left:16px;top:70px;width:318px;bottom:150px}
+#colR{right:16px;top:70px;width:340px;bottom:150px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;backdrop-filter:blur(10px);flex:none}
+.card h3{margin:0 0 8px;font:700 11px var(--mono);color:var(--mute);text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;gap:4px}
+.card h3 .x{border:0;background:none;color:var(--mute);min-width:30px;min-height:28px;border-radius:6px;font:16px Inter;padding:0}
+.card h3 .x:hover{background:#ffffff12;color:var(--ink)}
+.card h3 .x:first-of-type{margin-left:auto}
+.note{font-size:11.5px;color:var(--mute)}
+.src dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:12px}
+.src dt{color:var(--mute)}.src dd{margin:0}
+.rep .head{font-size:15px;font-weight:600;line-height:1.35}
+.rep ol{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:4px}
+.rep li button{all:unset;cursor:pointer;display:grid;grid-template-columns:20px 1fr;gap:1px 8px;width:100%;padding:6px;border-radius:9px;box-sizing:border-box}
+.rep li button:hover,.rep li button:focus-visible{background:#ffffff10}
+.rep .n{grid-row:span 2;font:700 13px var(--mono);color:var(--chg)}
+#al h3{color:var(--amber)}#sum h3,#rep h3{color:var(--chg)}#al{border-color:#ffb45440}
+.card.src,.card.det,.card.site,.card.op{background:rgba(10,12,16,.8)}
+.rep .t{font-weight:500;font-size:13px}.rep .s{color:var(--mute);font-size:12px}
+.real{font:700 10px var(--mono);color:var(--ink);background:transparent;border:1px solid #ffffff66;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:1px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.kpis div{border-left:1px solid #ffffff2a;padding:2px 8px}
+.kpis b{display:block;font:700 20px var(--mono)}
+.kpis span{font-size:11.5px;color:var(--mute)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+.bars{display:grid;gap:5px;margin:8px 0}
+.bars .b{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 20px;gap:8px;align-items:center;font-size:12px}
+.bars .b i{display:block;height:7px;border-radius:4px;background:#ff8a6b}
+.bars .b i.loss{background:var(--dry)}
+.seriesl{display:grid;gap:3px;font-size:12px;margin-top:6px}
+.seriesl div{display:flex;gap:8px;align-items:center}.seriesl span:last-child{margin-left:auto;color:var(--mute)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.big{font-size:19px;font-weight:600}
+.badge{font:700 10.5px var(--mono);padding:2px 7px;border-radius:99px;border:1px solid #ffffff55;color:var(--ui);text-transform:uppercase}
+.badge.t0{border-color:#888;color:#aaa}.badge.t2{border-color:var(--ui);color:var(--ink)}
+.gauge{height:9px;border-radius:5px;background:#ffffff14;overflow:hidden;margin:6px 0}
+.gauge i{display:block;height:100%;background:linear-gradient(90deg,#1aa79a,#33d6c2)}
+.cas{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px;margin-top:8px}
+.cas span{padding:3px 8px;border-radius:6px;border:1px solid #ffffff22}.cas span.on{border-color:var(--ui);color:var(--ink)}
+.dam-flow{display:grid;gap:3px;margin:8px 0 5px;font-size:12px}
+.dam-flow>div{display:grid;grid-template-columns:106px 1fr;align-items:baseline;gap:6px;padding:5px 6px;border-radius:5px;background:#ffffff08}
+.dam-flow dt{color:var(--mute)}
+.dam-flow dd{margin:0;color:var(--ink)}
+.dam-flow .selected{border-left:2px solid var(--ui);padding-left:4px;background:#ffffff10;font-weight:600}
+.dam-flow dt span{color:var(--ui)}
+.lst div{padding:5px 0;border-top:1px solid var(--line);font-size:12.5px}
+.lay label{display:flex;align-items:center;gap:8px;min-height:28px;font-size:13px;cursor:pointer}
+.lay input{width:16px;height:16px;accent-color:var(--ui)}
+.lay .sw{width:22px;height:5px;border-radius:3px;margin-left:auto}
+.lay details summary{cursor:pointer;font-size:12px;color:var(--mute);margin-top:4px;min-height:24px}
+.lg{display:grid;gap:4px;font-size:12px;margin-top:6px}
+.lg div{display:flex;align-items:center;gap:8px}
+.ramp{height:8px;border-radius:4px;background:linear-gradient(90deg,#1a5c5e55,#1f6f6a,#40e6cc)}
+.site .ctl{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.site .ctl button{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid #ffffff26;background:transparent;font-size:12px}
+.site .ctl button[aria-pressed=true]{color:var(--teal);box-shadow:inset 0 -2px 0 var(--teal)}
+.site svg{display:block;width:100%;height:110px;cursor:pointer}
+#tl{position:absolute;z-index:4;left:0;right:0;bottom:0;padding:8px 16px 8px;background:linear-gradient(#0000,#000e 35%)}
+.tlh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{min-height:30px;padding:0 10px;border-radius:8px;border:1px solid #ffffff26;background:rgba(10,12,16,.7);font-size:12px}
+.seg button[aria-pressed=true]{background:rgba(51,214,194,.08);border-color:#33d6c255;color:var(--teal);box-shadow:inset 0 -2px 0 var(--teal)}
+.menu .pop.sens{width:260px}
+.read{font-size:12px;color:var(--mute);margin-left:auto}.read b{color:var(--ink);font:700 15px var(--mono)}
+#tlsvg{display:block;width:100%;height:62px;touch-action:none;cursor:crosshair}
+.tip{position:absolute;z-index:8;pointer-events:none;background:#0b0d11;border:1px solid #ffffff2a;border-radius:8px;padding:6px 9px;font-size:12px;display:none;white-space:nowrap}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);z-index:9;background:#0a0b0d}
+.hint{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bottom:112px;font-size:12px;color:var(--mute);background:rgba(10,12,16,.7);padding:4px 10px;border-radius:8px;pointer-events:none}
+.opmode #src,.opmode #rep{display:none!important}
+.op h4{margin:12px 0 4px;font:700 11px var(--mono);color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.op select{color:var(--ink);font:inherit;font-size:13px}
+.warn{border:1px solid #ffb45466;background:#ffb45412;border-radius:10px;padding:8px 10px;font-size:12.5px;margin:4px 0}
+.warn b{display:block;color:var(--amber);font-size:13px}
+.lnk{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;border-radius:6px}.lnk:hover,.lnk:focus-visible{background:#ffffff10}
+.towns{display:grid;gap:0;margin-top:6px;max-height:230px;overflow:auto}
+.towns label{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;min-height:28px;font-size:12.5px;border-top:1px solid var(--line);cursor:pointer}
+.towns input{accent-color:var(--amber)}.towns small{color:var(--mute)}.towns .km{font:12px var(--mono);color:var(--mute)}
+.sent{font:700 9.5px var(--mono);color:#000;background:var(--amber);border-radius:4px;padding:1px 4px}
+.op textarea{width:100%;margin:6px 0;background:#0d0f13;border:1px solid #ffffff2a;border-radius:8px;color:var(--ink);font:12.5px/1.4 Inter,sans-serif;padding:8px}
+.btn.pri{background:var(--amber);border-color:var(--amber);color:#1a1000;font-weight:600;width:100%}.btn.pri:disabled{opacity:.4;cursor:default}
+.lb.risk{color:#ffd9a8;font-size:12px}.lb.risk::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--amber);border:1.5px solid #000;margin-right:5px;vertical-align:middle}.lb.risk small{color:var(--mute);margin-left:5px;font-family:var(--mono)}.lb.risk.ok::before{background:#d6ff5c}
+.al .w{padding:7px 0;border-top:1px solid var(--line);font-size:12.5px}.al .w:first-of-type{border:0}.al .w .acts{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap}.al .w .acts button{min-height:28px;padding:0 9px;border-radius:7px;border:1px solid #ffffff2a;background:transparent;font-size:12px}
+.al .chain{color:var(--mute)}.al .chain b{color:#ffd9a8;font-weight:500}
+@media (max-width:1000px){
+  #app{height:auto;min-height:0;overflow:visible;display:flex;flex-direction:column}
+  #stage{position:relative;height:62vh;min-height:380px;order:1}
+  #labels{height:62vh;min-height:380px;top:64px}
+  .bar{position:relative;order:0;background:#000;flex-wrap:wrap;height:auto;padding:10px}
+  .search{width:100%}
+  .col{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:auto!important;order:3;padding:8px 10px;overflow:visible}
+  #tl{position:relative;order:2;background:#000}
+  .hint{display:none}
+}
+</style>
+<link rel="stylesheet" href="tagus.css?v=native-shell-2">
+</head>
+<body>
+<div id="app">
+  <div id="stage"></div>
+  <div id="labels"></div>
+  <div class="load" id="load">Loading Europe terrain and water…</div>
+  <div class="bar">
+    <span class="nm">tanDAM <span style="color:var(--mute);font-weight:400">· Europe</span></span>
+    <span class="sp"></span>
+    <div class="search" id="search"><input id="q" type="search" placeholder="Search a dam, river, basin or site" autocomplete="off" aria-label="Search a dam, river, basin or site"><ul id="qres" role="listbox"></ul></div>
+    <span class="sp"></span>
+    <div class="tg" role="group" aria-label="View"><button id="b3d" aria-pressed="true">3D</button><button id="b2d" aria-pressed="false">2D map</button></div>
+    <div class="tg" role="group" aria-label="Mode"><button id="bMon" aria-pressed="true">Monitor</button><button id="bOp" aria-pressed="false">Dam operator</button></div>
+    <button class="btn" id="bTagus" aria-controls="tagus" aria-pressed="false">Tagus</button>
+    <div class="menu" id="smenu"><button class="btn" id="smT" aria-expanded="false" aria-controls="smPop">Sensors</button><div class="pop sens" id="sens"></div></div>
+    <div class="menu" id="lmenu"><button class="btn ico" id="lmT" aria-expanded="false" aria-controls="lay" aria-label="Layers"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2 1.5 5.5 8 9l6.5-3.5z"/><path d="M1.5 8.5 8 12l6.5-3.5"/><path d="M1.5 11.2 8 14.7l6.5-3.5" opacity=".6"/></svg>Layers</button><div class="pop lay" id="lay"></div></div>
+    <div class="menu" id="bmenu"><button class="btn" id="bmT" aria-expanded="false" aria-controls="bmPop">Boards</button><div class="pop" id="bmPop"></div></div>
+  </div>
+  <div class="col" id="colL">
+    <section class="card op" id="op" hidden></section>
+    <section class="card src" id="src"></section>
+    <section class="card key" id="key"></section>
+    <section class="card rep" id="rep"></section>
+    <div id="tagus-left" hidden></div>
+  </div>
+  <div class="col" id="colR">
+    <section class="card site" id="site" hidden></section>
+    <section class="card det" id="det" hidden></section>
+    <section class="card sum" id="sum"></section>
+    <section class="card al" id="al"></section>
+    <section id="tagus" aria-label="Tagus operator review" hidden></section>
+  </div>
+
+  <footer id="tl">
+    <div id="europe-timeline">
+      <div class="tlh">
+        <div class="seg" id="quick" role="group" aria-label="Time range"></div>
+        <span class="read" id="tlread"></span>
+      </div>
+      <svg id="tlsvg" role="img" aria-label="Satellite acquisitions timeline"></svg>
+    </div>
+    <div id="tagus-native-timeline" hidden></div>
+  </footer>
+  <div class="tip" id="tip"></div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="vendor/LineSegmentsGeometry.js"></script>
+<script src="vendor/LineMaterial.js"></script>
+<script src="vendor/LineSegments2.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const app=$('app');
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const RAMP=['#38e8b0','#8cf07a','#c9f562','#ecfa8c','#fffbc2'];
+const hex2=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];
+const lerpC=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+const rampAt=t=>{const s=Math.max(0,Math.min(1,t))*(RAMP.length-1),i=Math.min(RAMP.length-2,Math.floor(s));return lerpC(hex2(RAMP[i]),hex2(RAMP[i+1]),s-i)};
+const toHex=c=>'#'+c.map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');
+const decodeH=(url,off=1000)=>fetch(url).then(r=>r.blob()).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(bm=>{const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;const x=c.getContext('2d');x.drawImage(bm,0,0);const d=x.getImageData(0,0,bm.width,bm.height).data;const o=new Int16Array(bm.width*bm.height);for(let i=0;i<o.length;i++)o[i]=d[i*4]*256+d[i*4+1]-off;return{w:bm.width,h:bm.height,d:o}});
+const loadImg=url=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('image '+url));i.src=url});
+
+// boards that can be hidden
+const BOARDS=[['op','Dam operator console'],['src','Data sources'],['rep','Opening report'],['key','Map key'],['site','Site panel'],['det','Selection details'],['sum','Change summary'],['al','Alerts'],['tl','Timeline']];
+const TAGUS_BOARDS=[['tagus-sources','Data sources'],['tagus-key','Map key'],['tagus-checkpoints','February event'],['tagus','Tagus workspace'],['tl','Timeline']];
+let hiddenB=new Set(store.get('damHidden',[]));
+function applyBoards(){for(const [id] of [...BOARDS,...TAGUS_BOARDS])$(id)?.classList.toggle('off',hiddenB.has(id));store.set('damHidden',[...hiddenB]);
+  const boards=app.classList.contains('tagus-active')?TAGUS_BOARDS:BOARDS;
+  $('bmPop').innerHTML=boards.map(([id,n])=>`<label><input type="checkbox" data-b="${id}" ${hiddenB.has(id)?'':'checked'}>${n}</label>`).join('')+`<div class="note">Hidden boards stay hidden next time you open the page.</div>`}
+$('bmT').onclick=()=>{const o=$('bmenu').classList.toggle('open');$('bmT').setAttribute('aria-expanded',o)};
+$('bmPop').addEventListener('change',e=>{const i=e.target.closest('input');if(!i)return;if(i.checked)hiddenB.delete(i.dataset.b);else hiddenB.add(i.dataset.b);applyBoards()});
+document.addEventListener('click',e=>{const h=e.target.closest('[data-hide]');if(h){hiddenB.add(h.dataset.hide);applyBoards();return}if(!e.target.closest('#bmenu'))$('bmenu').classList.remove('open');if(!e.target.closest('#smenu'))$('smenu').classList.remove('open');if(!e.target.closest('#lmenu'))$('lmenu').classList.remove('open')});
+const H3=(id,title,extra='')=>`<h3><span>${title}</span>${extra}<button class="x" data-hide="${id}" aria-label="Hide this board" title="Hide this board">–</button></h3>`;
+window.addEventListener('tagus-boards-changed',applyBoards);
+applyBoards();
+
+Promise.all([fetch('data/geo.json').then(r=>r.json()),decodeH('data/height.png'),loadImg('data/terrain.jpg'),fetch('data/ruse/meta.json').then(r=>r.json()),fetch('data/places.json').then(r=>r.json()),fetch('data/downstream.json').then(r=>r.json()),fetch('data/kak/meta.json').then(r=>r.json())])
+.then(a=>init(...a)).catch(e=>{$('load').textContent='Could not load the map data: '+e.message});
+
+function init(G,HM,TIMG,RM,PL,DS,KM){
+const MW=HM.w,MH=HM.h,HT=HM.d,SZ=1000,SX=1000*G.w/G.h,EX=.008;
+const [tx0,ty0,tx1,ty1]=G.ext;
+const X=u=>(u-.5)*SX,Z=v=>(v-.5)*SZ;
+const hAt=(u,v)=>{const x=Math.max(0,Math.min(MW-1.001,u*(MW-1))),y=Math.max(0,Math.min(MH-1.001,v*(MH-1))),i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j;const a=HT[j*MW+i],b=HT[j*MW+i+1],c=HT[(j+1)*MW+i],d=HT[(j+1)*MW+i+1];return (a*(1-fx)+b*fx)*(1-fy)+(c*(1-fx)+d*fx)*fy};
+const Y=(u,v)=>{const h=hAt(u,v);return h>0?h*EX:-.2};
+const uvOf=(lon,lat)=>{const tx=(lon+180)/360*128,la=lat*Math.PI/180,ty=(1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*128;return[(tx-tx0)/(tx1-tx0),(ty-ty0)/(ty1-ty0)]};
+const ll=(u,v)=>{const tx=tx0+u*(tx1-tx0),ty=ty0+v*(ty1-ty0);return [Math.atan(Math.sinh(Math.PI*(1-2*ty/128)))*180/Math.PI,tx/128*360-180]};
+const fmtLL=(u,v)=>{const [a,b]=ll(u,v);return `${a.toFixed(2)}°N ${Math.abs(b).toFixed(2)}°${b<0?'W':'E'}`};
+
+// ---------- renderer and scene
+const stage=$('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0x0a0b0d);stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const world=new THREE.Group();scene.add(world);
+const cam=new THREE.PerspectiveCamera(34,1,1,6000);
+const ctl=new THREE.MapControls(cam,renderer.domElement);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.maxPolarAngle=1.3;ctl.minDistance=.35;ctl.maxDistance=1700;ctl.screenSpacePanning=false;ctl.zoomSpeed=1.4;
+const home={t:new THREE.Vector3(X(.52),0,Z(.6)),p:new THREE.Vector3(X(.52)+30,760,Z(.6)+760)};
+cam.position.copy(home.p);ctl.target.copy(home.t);
+
+let texSrc=TIMG;const maxT=renderer.capabilities.maxTextureSize;
+if(maxT<TIMG.height){const c=document.createElement('canvas');const k=maxT/TIMG.height;c.width=Math.floor(TIMG.width*k);c.height=maxT;c.getContext('2d').drawImage(TIMG,0,0,c.width,c.height);texSrc=c}
+const TEX=new THREE.Texture(texSrc);TEX.needsUpdate=true;TEX.anisotropy=renderer.capabilities.getMaxAnisotropy();TEX.minFilter=THREE.LinearMipmapLinearFilter;
+const HLC=document.createElement('canvas');HLC.width=1400;HLC.height=Math.round(1400*SZ/SX);const HLT=new THREE.CanvasTexture(HLC);HLT.minFilter=THREE.LinearFilter;HLT.generateMipmaps=false;
+const FPT=new THREE.Texture();FPT.minFilter=THREE.LinearFilter;FPT.generateMipmaps=false;loadImg('data/fp.jpg').then(im=>{FPT.image=im;FPT.needsUpdate=true}).catch(()=>{});
+const DMC=document.createElement('canvas');DMC.width=2048;DMC.height=Math.round(2048*SZ/SX);const DMT=new THREE.CanvasTexture(DMC);DMT.minFilter=THREE.LinearFilter;DMT.generateMipmaps=false;
+const SCC=document.createElement('canvas');SCC.width=4;SCC.height=4;const SCT=new THREE.CanvasTexture(SCC);SCT.minFilter=THREE.LinearFilter;SCT.generateMipmaps=false;
+const CHC=document.createElement('canvas');CHC.width=1400;CHC.height=Math.round(1400*SZ/SX);const CHT=new THREE.CanvasTexture(CHC);CHT.minFilter=THREE.LinearFilter;CHT.generateMipmaps=false;
+const TU={scOcc:{value:null},scMode:{value:0},scTex:{value:SCT},scB:{value:new THREE.Vector4(9,9,9,9)},scOn:{value:0},chTex:{value:CHT},dmTex:{value:DMT},uDams:{value:1},hlTex:{value:HLT},fpTex:{value:FPT},uWS:{value:new THREE.Vector2(SX,SZ)},predA:{value:0},gain:{value:1.08},uFlat:{value:0},dim:{value:0},water:{value:1},fogC:{value:new THREE.Color(0x0a0b0d)},fogN:{value:900},fogF:{value:2200}};
+const noHole=()=>[0,1,2].map(()=>new THREE.Vector4(1e9,1e9,-1e9,-1e9));
+const W0=new THREE.DataTexture(new Uint8Array(4),1,1);W0.needsUpdate=true;
+const wTexOf=im=>{const t=new THREE.Texture(im);t.needsUpdate=true;t.anisotropy=TEX.anisotropy;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;return t};
+const terrMat=(tex,extra,o={})=>new THREE.ShaderMaterial(Object.assign({extensions:{derivatives:true},uniforms:Object.assign({tex:{value:tex},wTex:{value:o.wtex||W0},hasW:{value:o.wtex?1:0},isSite:{value:o.site?1:0},holes:{value:o.holes||noHole()},edge:{value:o.edge?1:0}},TU),
+ vertexShader:`varying vec2 vUv;varying vec3 vN;varying float vD;varying vec2 vW;void main(){vUv=uv;vN=normal;vW=(modelMatrix*vec4(position,1.)).xz;vec4 mv=modelViewMatrix*vec4(position,1.);vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
+ fragmentShader:`uniform sampler2D tex,hlTex,fpTex,dmTex,scTex,chTex,wTex,scOcc;uniform float scMode;uniform float hasW,isSite;uniform vec4 scB;uniform float scOn;uniform float uDams;uniform vec2 uWS;uniform vec3 fogC;uniform float gain,uFlat,dim,water,fogN,fogF,edge,predA;uniform vec4 holes[3];varying vec2 vUv;varying vec3 vN;varying float vD;varying vec2 vW;
+ void main(){for(int i=0;i<3;i++){vec4 h=holes[i];if(vW.x>h.x&&vW.x<h.z&&vW.y>h.y&&vW.y<h.w)discard;}
+ vec3 s=texture2D(tex,vUv).rgb;
+ vec2 mu0=vec2(vW.x/uWS.x+.5,vW.y/uWS.y+.5);vec2 sp=(mu0-scB.xy)/(scB.zw-scB.xy);bool inSite=scOn>.5&&isSite>.5&&sp.x>0.&&sp.x<1.&&sp.y>0.&&sp.y<1.;vec3 sm=inSite?texture2D(scTex,vec2(sp.x,1.-sp.y)).rgb:vec3(0.);
+ if(hasW>.5){float oc=texture2D(wTex,vUv).r;float oN=oc;if(inSite){float bl=smoothstep(.0,.03,min(min(sp.x,1.-sp.x),min(sp.y,1.-sp.y)));oc*=1.-bl;}
+  float fw=fwidth(oc)*.8+.004;float e=smoothstep(.05-fw,.05+fw,oc);float tt=clamp((min(oc,max(oN,.35))-.05)/.9,0.,1.);
+  vec3 wc=mix(vec3(.10,.36,.37),vec3(.25,.90,.80),tt);s=mix(s,wc,e*clamp(.45+oc*1.3,0.,1.));}
+ if(inSite){float bl=smoothstep(.0,.03,min(min(sp.x,1.-sp.x),min(sp.y,1.-sp.y)));vec2 sq=vec2(sp.x,1.-sp.y);float of=texture2D(scOcc,sq).r;
+  float fo=fwidth(of)*.8+.004;float hist=smoothstep(.03-fo,.03+fo,of);vec3 lo=vec3(.10,.36,.37),hi=vec3(.25,.90,.80);vec3 w0=s;
+  if(scMode<.5){s=mix(s,mix(lo,hi,of),hist*(.3+.65*of));}
+  else{float fb=fwidth(sm.b)*.8+.004,fr=fwidth(sm.r)*.8+.004,fg=fwidth(sm.g)*.8+.004;float cur=smoothstep(.45-fb,.45+fb,sm.b),dr=smoothstep(.45-fr,.45+fr,sm.r),nw=smoothstep(.45-fg,.45+fg,sm.g);
+   s=mix(s,mix(lo*.8,mix(lo,hi,.35),of),hist*(.22+.35*of));
+   s=mix(s,mix(lo,hi,.22),dr*.92);
+   s=mix(s,hi,cur*.95);
+   s=mix(s,vec3(.62,1.,.93),nw*.75);}
+  s=mix(w0,s,bl);}
+ float wt=clamp((s.g-s.r)*4.,0.,1.);s*=1.-.3*smoothstep(.42,.6,s.g-s.r);s=mix(s,vec3(dot(s,vec3(.33))),(1.-water)*wt);
+ float l=mix(.86+.24*max(dot(normalize(vN),normalize(vec3(-.45,.8,-.35))),0.),1.,uFlat);
+ vec3 c=s*gain*l;c=mix(c,pow(c,vec3(.8))*1.18+.02,uFlat);c*=1.-dim*.4;
+ vec2 mu=vec2(vW.x/uWS.x+.5,vW.y/uWS.y+.5);float inM=step(0.,mu.x)*step(mu.x,1.)*step(0.,mu.y)*step(mu.y,1.);
+ vec3 hl=texture2D(hlTex,vec2(mu.x,1.-mu.y)).rgb*inM;float wv=smoothstep(.03,.22,s.g-s.r)*water;
+ float dm=texture2D(dmTex,vec2(mu.x,1.-mu.y)).r*inM*uDams;c=mix(c,vec3(.94,1.,.98),clamp(dm*wv*1.3,0.,.85));
+ c=mix(c,c*1.35+vec3(.08,.2,.18),hl.r*wv*.85);
+ c=mix(c,vec3(1.,.95,.78),hl.g*wv*.8);
+ float sh=.5+.5*l;vec3 YG=vec3(.79,.96,.38),CO=vec3(1.,.54,.42),TL=vec3(.25,.9,.8);
+ vec2 ch=texture2D(chTex,vec2(mu.x,1.-mu.y)).rg*inM;c=mix(c,YG*sh*(.7+.5*wv),clamp(ch.r*1.2,0.,.85));c=mix(c,CO*sh*(.7+.5*wv),clamp(ch.g*1.2,0.,.85));
+ float fpv=texture2D(fpTex,vec2(mu.x,1.-mu.y)).r*inM;c=mix(c,vec3(1.,.32,.27),clamp(hl.b*fpv*1.4,0.,1.)*.7*predA);c=mix(c,fogC,smoothstep(fogN,fogF,vD)*(1.-uFlat));
+ if(edge>.5){float e=min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y));c=mix(fogC,c,smoothstep(.0,.3,e));}
+ gl_FragColor=vec4(c,1.);}`},extra||{}));
+const tg=new THREE.PlaneGeometry(SX,SZ,MW-1,MH-1).rotateX(-Math.PI/2);
+{const p=tg.attributes.position;for(let i=0;i<p.count;i++){const h=HT[i];p.setY(i,h>0?h*EX:-.2)}tg.computeVertexNormals();}
+const mainHoles=noHole();const mainTerr=new THREE.Mesh(tg,terrMat(TEX,null,{holes:mainHoles}));world.add(mainTerr);
+loadImg('data/water.png').then(im=>{const u=mainTerr.material.uniforms;u.wTex.value=wTexOf(im);u.hasW.value=1}).catch(()=>{});
+// world box (uv) -> hole vector in world xz
+const holeOf=(u0,v0,u1,v1,pad=0)=>new THREE.Vector4(X(u0)+pad,Z(v0)+pad,X(u1)-pad,Z(v1)-pad);
+const tileBox=([X0,Y0,NX,NY,z])=>{const k=2**(z-7);return[(X0/k-tx0)/(tx1-tx0),(Y0/k-ty0)/(ty1-ty0),((X0+NX)/k-tx0)/(tx1-tx0),((Y0+NY)/k-ty0)/(ty1-ty0)]};
+// High-resolution terrain patches and a fading outer skirt.
+const patches={};
+const TAGUS_TERRAIN=[['tagusAbrantes','terrain-abrantes-almourol'],['tagusSantarem','terrain-santarem'],['tagus','terrain']];
+const BASE_HEIGHT_PATCHES=['ruse','kak','bg'];
+const TAGUS_HEIGHT_PATCHES=[...TAGUS_TERRAIN.map(([key])=>key),...BASE_HEIGHT_PATCHES];
+let tagusView=null,tagusTerrainReady=false;
+const hAny=(u,v,keys=tagusView&&tagusTerrainReady?TAGUS_HEIGHT_PATCHES:BASE_HEIGHT_PATCHES)=>{for(const k of keys){const P=patches[k];if(P&&P.H&&u>P.b[0]&&u<P.b[2]&&v>P.b[1]&&v<P.b[3]){const H=P.H,x=Math.max(0,Math.min(H.w-1.001,(u-P.b[0])/(P.b[2]-P.b[0])*(H.w-1))),y=Math.max(0,Math.min(H.h-1.001,(v-P.b[1])/(P.b[3]-P.b[1])*(H.h-1))),i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,W=H.w,d=H.d;return (d[j*W+i]*(1-fx)+d[j*W+i+1]*fx)*(1-fy)+(d[(j+1)*W+i]*(1-fx)+d[(j+1)*W+i+1]*fx)*fy}}return hAt(u,v)};
+function buildPatch(key,b,H,img,o={}){const step=o.step||1,w=Math.floor((H.w-1)/step)+1,h=Math.floor((H.h-1)/step)+1;
+  const g=new THREE.PlaneGeometry((b[2]-b[0])*SX,(b[3]-b[1])*SZ,w-1,h-1).rotateX(-Math.PI/2);const p=g.attributes.position;
+  for(let j=0,i=0;j<h;j++)for(let k=0;k<w;k++,i++){const hv=H.d[Math.min(H.h-1,j*step)*H.w+Math.min(H.w-1,k*step)];p.setY(i,(hv>0?hv*EX:-.2)+(o.lift||0))}g.computeVertexNormals();
+  const t=new THREE.Texture(img);t.needsUpdate=true;t.anisotropy=TEX.anisotropy;t.minFilter=THREE.LinearMipmapLinearFilter;
+  const m=new THREE.Mesh(g,terrMat(t,o.offset?{polygonOffset:true,polygonOffsetFactor:o.offset,polygonOffsetUnits:o.offset}:null,{holes:o.holes,edge:o.edge,wtex:o.wtex}));m.position.set(X((b[0]+b[2])/2),o.y||0,Z((b[1]+b[3])/2));if(o.order!==undefined)m.renderOrder=o.order;world.add(m);
+  patches[key]={b,H,mesh:m,holes:m.material.uniforms.holes.value};return m}
+const loadPatch=(key,dir,o)=>Promise.all([fetch(dir+'/patch.json').then(r=>r.json()),decodeH(dir+'/height.png'),loadImg(dir+'/terrain.jpg'),loadImg(dir+'/water.png').catch(()=>null)]).then(([pm,H,img,wi])=>buildPatch(key,tileBox(pm.tiles),H,img,Object.assign({wtex:wi?wTexOf(wi):null},o)));
+Promise.all([fetch('data/skirt.json').then(r=>r.json()),decodeH('data/skirt_h.png'),loadImg('data/skirt.jpg')]).then(([pm,H,img])=>{const sh=noHole();sh[0].copy(holeOf(0,0,1,1,.6));
+  buildPatch('skirt',tileBox(pm.tiles),H,img,{step:2,holes:sh,edge:1,y:-.25,order:-1});patches.skirt.H=null;if(patches.kak)sh[1].copy(holeOf(...patches.kak.b))});
+const CLU={map:{value:null},op:{value:0},cb:{value:new THREE.Vector4(0,0,1,1)},hb:{value:new THREE.Vector4(9,9,9,9)}};
+const cloudM=new THREE.ShaderMaterial({uniforms:CLU,transparent:true,depthWrite:false,
+ vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform sampler2D map;uniform float op;uniform vec4 cb,hb;varying vec2 vUv;void main(){vec4 c=texture2D(map,vUv);vec2 m=vec2(mix(cb.x,cb.z,vUv.x),mix(cb.w,cb.y,vUv.y));vec2 d=max(hb.xy-m,m-hb.zw);float h=smoothstep(0.,.04,max(d.x,d.y));float a=c.a*op*h;if(a<.01)discard;gl_FragColor=vec4(c.rgb,a);}`});
+let clouds=null;
+fetch('data/skirt.json').then(r=>r.json()).then(pm=>loadImg('data/clouds.png').then(im=>{const b=tileBox(pm.tiles),t=new THREE.Texture(im);t.needsUpdate=true;t.anisotropy=TEX.anisotropy;CLU.map.value=t;CLU.cb.value.set(...b);
+  clouds=new THREE.Mesh(new THREE.PlaneGeometry((b[2]-b[0])*SX,(b[3]-b[1])*SZ,1,1).rotateX(-Math.PI/2),cloudM);clouds.position.set(X((b[0]+b[2])/2),3000*EX,Z((b[1]+b[3])/2));clouds.renderOrder=7;clouds.name='Continental cloud context';clouds.visible=false;world.add(clouds)})).catch(()=>{});
+loadPatch('bg','data/bg',{step:1,offset:-1,holes:noHole()}).then(()=>{mainHoles[0].copy(holeOf(...patches.bg.b,.05));if(patches.ruse)patches.bg.holes[0].copy(holeOf(...patches.ruse.b,.02))});
+loadPatch('kak','data/kak',{step:1,offset:-1,holes:noHole()}).then(()=>{CLU.hb.value.set(...patches.kak.b);mainHoles[1].copy(holeOf(...patches.kak.b,.05));if(patches.skirt)patches.skirt.holes[1].copy(holeOf(...patches.kak.b,.05))});
+
+// ---------- rivers (vector, used for selection glow), lakes, basins
+const rv=G.rivers;const sysOf=rv.map(r=>r.c);
+const lineMats=[];
+const mkLines=(pos,col,width,opa)=>{const g=new THREE.LineSegmentsGeometry();g.setPositions(pos);if(col)g.setColors(col);const m=new THREE.LineMaterial({linewidth:width,vertexColors:!!col,color:0xffffff,transparent:true,opacity:opa,depthWrite:false});lineMats.push(m);const o=new THREE.LineSegments2(g,m);o.frustumCulled=false;world.add(o);return o};
+const rpos=[],rseg=[];rv.forEach((r,i)=>{const p=r.p;for(let k=0;k<p.length-2;k+=2){const u0=p[k],v0=p[k+1],u1=p[k+2],v1=p[k+3];rpos.push(X(u0),Y(u0,v0)+.3,Z(v0),X(u1),Y(u1,v1)+.3,Z(v1));rseg.push(i)}});
+const rcol=new Float32Array(rseg.length*6);
+const rivLines=mkLines(rpos,rcol,1.2,.6);const rivGlow=mkLines(rpos,rcol,6,.16);
+const grid=new Map();rv.forEach(r=>{for(let k=0;k<r.p.length;k+=2){const key=Math.round(r.p[k]*300)+':'+Math.round(r.p[k+1]*300);if(!grid.has(key))grid.set(key,new Set());grid.get(key).add(r.c)}});
+const lakeSys=G.lakes.map(l=>{for(let k=0;k<l.p.length;k+=2)for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const s=grid.get((Math.round(l.p[k]*300)+dx)+':'+(Math.round(l.p[k+1]*300)+dy));if(s)return [...s][0]}return -1});
+const lkpos=[],lkcol=[];G.lakes.forEach((l,li)=>{for(let k=0;k<l.p.length-2;k+=2){const u0=l.p[k],v0=l.p[k+1],u1=l.p[k+2],v1=l.p[k+3];lkpos.push(X(u0),Y(u0,v0)+.3,Z(v0),X(u1),Y(u1,v1)+.3,Z(v1));lkcol.push(li)}});
+const lkc=new Float32Array(lkcol.length*6);const lakeLines=mkLines(lkpos,lkc,1.4,.9);
+const bpos=[],bSeg=[];G.basins.forEach((b,bi)=>{const p=b.p;for(let k=0;k<p.length-2;k+=2){bpos.push(X(p[k]),Y(p[k],p[k+1])+.25,Z(p[k+1]),X(p[k+2]),Y(p[k+2],p[k+3])+.25,Z(p[k+3]));bSeg.push(bi)}});
+const bcol=new Float32Array(bSeg.length*6);const basinObj=mkLines(bpos,bcol,1,.45);
+const inPoly=(u,v,p)=>{let c=false;for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){const xi=p[i],yi=p[i+1],xj=p[j],yj=p[j+1];if(((yi>v)!==(yj>v))&&(u<(xj-xi)*(v-yi)/(yj-yi)+xi))c=!c}return c};
+const basinOfSys={};rv.forEach(r=>{if(basinOfSys[r.c]!==undefined)return;const k=Math.floor(r.p.length/4)*2;basinOfSys[r.c]=G.basins.findIndex(b=>inPoly(r.p[k],r.p[k+1],b.p))});
+G.basins.forEach(b=>{let su=0,sv=0,n=0;for(let k=0;k<b.p.length;k+=2){su+=b.p[k];sv+=b.p[k+1];n++}b.cu=su/n;b.cv=sv/n});
+
+// ---------- dams
+const D=G.dams;
+const nearestSys=(u,v)=>{let b=-1,bd=1e9;rv.forEach(r=>{for(let k=0;k<r.p.length;k+=2){const d=(r.p[k]-u)**2+(r.p[k+1]-v)**2;if(d<bd){bd=d;b=r.c}}});return b};
+DS.extra.forEach(e=>{const [u,v]=uvOf(e.lon,e.lat);D.push(Object.assign({u,v,z:16,sys:nearestSys(u,v)},e))});
+D.forEach((d,i)=>{const o=DS.dams[i];if(!o)return;d.ds=o;const p=o.p,cum=[0];for(let k=2;k<p.length;k+=2){const [a,b]=ll(p[k-2],p[k-1]),[c,e]=ll(p[k],p[k+1]);cum.push(cum[cum.length-1]+Math.hypot((c-a)*111,(e-b)*111*Math.cos(a*Math.PI/180)))}const sc=cum.length?o.km/Math.max(1,cum[cum.length-1]):1;o.cum=cum.map(x=>x*sc)});
+const kakIdx=D.findIndex(d=>d.case);
+const dpos=[],dt=[],dstem=[];D.forEach(d=>{const y=Y(d.u,d.v);d.wy=y;dpos.push(X(d.u),y+2.2,Z(d.v));dt.push(d.t);dstem.push(X(d.u),y,Z(d.v),X(d.u),y+2.2,Z(d.v))});
+const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(dpos,3));dg.setAttribute('aT',new THREE.Float32BufferAttribute(dt,1));
+const dsel=new Float32Array(D.length);dg.setAttribute('aS',new THREE.BufferAttribute(dsel,1));const dal=new Float32Array(D.length);dg.setAttribute('aA',new THREE.BufferAttribute(dal,1));
+const damM=new THREE.ShaderMaterial({uniforms:{pr:{value:renderer.getPixelRatio()}},transparent:true,depthTest:false,
+ vertexShader:`attribute float aT,aS,aA;varying float vS,vA;uniform float pr;void main(){vS=aS;vA=aA;gl_PointSize=pr*(aA>.5?18.:aT>1.5?13.:aT>.5?11.:8.)*(1.+aS*.35);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying float vS,vA;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);if(r>1.)discard;
+  if(vA>.5){float ring=1.-smoothstep(.0,.16,abs(r-.78));gl_FragColor=vec4(1.,.706,.33,ring);return;}
+  float ring=1.-smoothstep(.0,.1,abs(r-.8));vec3 c=mix(vec3(.72,.75,.8),vec3(.95,.97,1.),vS);gl_FragColor=vec4(c,ring*(.7+.3*vS));}`});
+const dams=new THREE.Points(dg,damM);dams.renderOrder=5;world.add(dams);
+// every dam in Europe (Overture Maps / OpenStreetMap): white crest lines + glow on the reservoir water next to them
+let euDams=null,euLines=null,euGlow=null,euPts=null,euCl=[];
+fetch('data/dams_eu.json').then(r=>r.json()).then(E=>{euDams=E;const pos=[],pp=[],pl=[];let o=0;const cen=[];
+  E.k.forEach((k,i)=>{const pts=[];for(let j=0;j<k;j++){pts.push(uvOf(E.c[o+j*2]/1e4,E.c[o+j*2+1]/1e4))}o+=k*2;
+    for(let j=0;j<pts.length-1;j++){const a=pts[j],b=pts[j+1];pos.push(X(a[0]),Yh(a[0],a[1])+.25,Z(a[1]),X(b[0]),Yh(b[0],b[1])+.25,Z(b[1]))}
+    let cu=0,cv=0;pts.forEach(p=>{cu+=p[0];cv+=p[1]});cu/=pts.length;cv/=pts.length;cen.push([cu,cv]);pp.push(X(cu),Yh(cu,cv)+.3,Z(cv));pl.push(Math.min(1,E.L[i]/800))});
+  euLines=mkLines(pos,null,1.6,.55);euLines.material.color.set(0xb9c0ca);euLines.renderOrder=5;euLines.visible=false;
+  // grid clusters at three zoom levels (cell size in world units)
+  [[SX/5,900],[SX/10,420],[SX/20,0]].forEach(([cs,dmin])=>{const m=new Map();cen.forEach(([u,v])=>{const k=Math.floor(X(u)/cs)+'_'+Math.floor(Z(v)/cs);let c=m.get(k);if(!c){c={n:0,u:0,v:0};m.set(k,c)}c.n++;c.u+=u;c.v+=v});
+    euCl.push({dmin,c:[...m.values()].map(c=>({n:c.n,u:c.u/c.n,v:c.v/c.n})).sort((a,b)=>b.n-a.n)})});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));g.setAttribute('aL',new THREE.Float32BufferAttribute(pl,1));
+  euPts=new THREE.Points(g,new THREE.ShaderMaterial({uniforms:{pr:{value:renderer.getPixelRatio()},zs:{value:1}},transparent:true,depthWrite:false,
+    vertexShader:`attribute float aL;varying float vA;uniform float pr,zs;void main(){vA=zs;gl_PointSize=pr*(7.+5.*aL)*mix(.8,1.2,zs);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying float vA;void main(){float r=length(gl_PointCoord*2.-1.);float ring=1.-smoothstep(.0,.18,abs(r-.72));if(ring*vA<.02)discard;gl_FragColor=vec4(.72,.75,.8,ring*vA*.5);}`}));
+  euPts.renderOrder=5;euPts.visible=false;world.add(euPts);const go=()=>window.__damReady?(clHTML(),resize(),recolor(),renderLay()):setTimeout(go,100);go()}).catch(()=>{});
+const stems=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(dstem,3)),new THREE.LineBasicMaterial({color:0xc9ced6,transparent:true,opacity:.22}));world.add(stems);
+
+// ---------- Ruse site: detailed terrain patch, real Sentinel-2 overlay, buildings
+const [RX0,RY0,RNX,RNY,RZ]=RM.tiles;const rk=2**(RZ-7);
+const pu0=(RX0/rk-tx0)/(tx1-tx0),pv0=(RY0/rk-ty0)/(ty1-ty0),pu1=((RX0+RNX)/rk-tx0)/(tx1-tx0),pv1=((RY0+RNY)/rk-ty0)/(ty1-ty0);
+const [RL,RB,RR,RT]=RM.bounds;const [su0,sv0]=uvOf(RL,RT),[su1,sv1]=uvOf(RR,RB);
+const siteB=()=>TU.scB.value.set(su0,sv0,su1,sv1);const site={name:'Danube at Ruse–Giurgiu',u:(su0+su1)/2,v:(sv0+sv1)/2,box:[su0,sv0,su1,sv1],dates:RM.dates.map(d=>Date.parse(d)),loaded:false,masks:{},rgb:{},showRGB:false,showMask:true,nb:0};
+let PH=null,ovMesh=null,ovCanvas=null,ovTex=null,bldMesh=null,bldLoading=false;
+const pH=hAny;
+function loadSite(){if(site.loaded)return;site.loaded=true;
+  Promise.all([decodeH('data/ruse/height.png'),loadImg('data/ruse/terrain.jpg'),loadImg('data/ruse/occ.png'),loadImg('data/ruse/water.png')]).then(([ph,timg,occ,wim])=>{PH=ph;patches.ruse={b:[pu0,pv0,pu1,pv1],H:ph};if(patches.bg)patches.bg.holes[0].copy(holeOf(pu0,pv0,pu1,pv1,.02));
+    const g=new THREE.PlaneGeometry((pu1-pu0)*SX,(pv1-pv0)*SZ,ph.w-1,ph.h-1).rotateX(-Math.PI/2);const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,Math.max(ph.d[i],0)*EX+.004);g.computeVertexNormals();
+    const t=new THREE.Texture(timg);t.needsUpdate=true;t.anisotropy=TEX.anisotropy;
+    const patch=new THREE.Mesh(g,terrMat(t,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2},{wtex:wTexOf(wim),site:1}));patch.position.set(X((pu0+pu1)/2),0,Z((pv0+pv1)/2));world.add(patch);
+    const [w,h]=RM.px;ovCanvas=document.createElement('canvas');ovCanvas.width=w;ovCanvas.height=h;ovTex=new THREE.CanvasTexture(ovCanvas);ovTex.anisotropy=TEX.anisotropy;
+    const og=new THREE.PlaneGeometry((su1-su0)*SX,(sv1-sv0)*SZ,160,120).rotateX(-Math.PI/2);const op=og.attributes.position;const cx=X((su0+su1)/2),cz=Z((sv0+sv1)/2);
+    for(let i=0;i<op.count;i++){const u=(op.getX(i)+cx)/SX+.5,v=(op.getZ(i)+cz)/SZ+.5;op.setY(i,Math.max(pH(u,v),0)*EX+.012)}
+    ovMesh=new THREE.Mesh(og,new THREE.MeshBasicMaterial({map:ovTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));ovMesh.position.set(cx,0,cz);ovMesh.renderOrder=3;world.add(ovMesh);
+    {const ot=new THREE.Texture(occ);ot.needsUpdate=true;ot.minFilter=THREE.LinearFilter;ot.generateMipmaps=false;TU.scOcc.value=ot}const oc=document.createElement('canvas');oc.width=w;oc.height=h;const ox=oc.getContext('2d');ox.drawImage(occ,0,0);site.occ=ox.getImageData(0,0,w,h).data;
+    siteB();recolor();drawSite();ensureBuildings()})}
+function getMask(i){if(site.masks[i])return Promise.resolve(site.masks[i]);return loadImg(`data/ruse/mask_${RM.dates[i]}.png`).then(im=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,im.width,im.height).data;const m=new Uint8Array(im.width*im.height);for(let k=0;k<m.length;k++)m[k]=d[k*4]>127?1:0;site.masks[i]=m;return m})}
+const getRGB=i=>site.rgb[i]?Promise.resolve(site.rgb[i]):loadImg(`data/ruse/rgb_${RM.dates[i]}.jpg`).then(im=>site.rgb[i]=im);
+let drawTok=0;
+const siteDates=()=>[...selA].map(ai=>A[ai]).filter(a=>a.ruse!==undefined).map(a=>a.ruse).sort((a,b)=>a-b);
+function drawSite(){renderSite();if(!ovCanvas||!site.occ)return;const tok=++drawTok;let ds=siteDates();const [w,h]=RM.px;
+  if(ds.length===1&&ds[0]>0)ds=[ds[0]-1,ds[0]];
+  const rgbI=site.showRGB?(ds.length?ds[ds.length-1]:RM.dates.length-1):-1;
+  Promise.all([Promise.all(ds.map(getMask)),rgbI>=0?getRGB(rgbI):null]).then(([ms,rgb])=>{if(tok!==drawTok)return;const x=ovCanvas.getContext('2d');x.clearRect(0,0,w,h);
+    if(rgb){x.globalAlpha=.92;x.drawImage(rgb,0,0,w,h);x.globalAlpha=1}ovTex.needsUpdate=true;ovMesh.visible=!!rgb&&!!layers.s2;
+    TU.scOn.value=site.showMask&&layers.s2?1:0;TU.scMode.value=ms.length?1:0;if(!ms.length)return;
+    const t=document.createElement('canvas');t.width=w;t.height=h;const tx=t.getContext('2d'),img=tx.createImageData(w,h),d=img.data;const a=ms[0],b=ms[ms.length-1];
+    for(let k=0;k<w*h;k++){const j=k*4;d[j]=a[k]&&!b[k]?255:0;d[j+1]=b[k]&&!a[k]?255:0;d[j+2]=b[k]?255:0;d[j+3]=255}
+    tx.putImageData(img,0,0);SCC.width=w*2;SCC.height=h*2;const sx=SCC.getContext('2d');sx.filter='blur(2.2px)';sx.imageSmoothingEnabled=true;sx.drawImage(t,0,0,w*2,h*2);SCT.needsUpdate=true})}
+function blockMesh(B,sampleHeight=hAny){const pos=[],nor=[],top=[];let o=0;
+  for(let b=0;b<B.n.length;b++){const n=B.n[b],pts=[];for(let k=0;k<n;k++){pts.push(uvOf(B.L+B.p[o+k*2]/1e5,B.B+B.p[o+k*2+1]/1e5))}o+=n*2;
+    let cu=0,cv=0;pts.forEach(p=>{cu+=p[0];cv+=p[1]});cu/=n;cv/=n;const g0=Math.max(sampleHeight(cu,cv),0)*EX,g1=g0+B.h[b]*EX;
+    for(let k=0;k<n;k++){const a=pts[k],c=pts[(k+1)%n];const ax=X(a[0]),az=Z(a[1]),cx=X(c[0]),cz=Z(c[1]);let nx=cz-az,nz=-(cx-ax);const L=Math.hypot(nx,nz)||1;nx/=L;nz/=L;
+      pos.push(ax,g0,az,cx,g0,cz,cx,g1,cz,ax,g0,az,cx,g1,cz,ax,g1,az);for(let q=0;q<6;q++){nor.push(nx,0,nz);top.push(0)}}
+    let tri;if(n===4)tri=[[0,1,2],[0,2,3]];else{try{tri=THREE.ShapeUtils.triangulateShape(pts.map(p=>new THREE.Vector2(p[0],p[1])),[])}catch(e){tri=[]}}
+    tri.forEach(t=>t.forEach(ix=>{pos.push(X(pts[ix][0]),g1,Z(pts[ix][1]));nor.push(0,1,0);top.push(1)}))}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('aTop',new THREE.Float32BufferAttribute(top,1));
+  const m=new THREE.Mesh(g,bldMat);world.add(m);return m}
+const bldMat=new THREE.ShaderMaterial({side:THREE.DoubleSide,vertexShader:`attribute float aTop;varying float vT;varying vec3 vN;void main(){vT=aTop;vN=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying float vT;varying vec3 vN;void main(){float l=.55+.45*abs(dot(normalize(vN),normalize(vec3(-.5,.6,-.4))));vec3 c=mix(vec3(.5,.53,.58)*l,vec3(.74,.77,.81),vT);gl_FragColor=vec4(c,1.);}`});
+const bldMeshes=[];
+function ensureBuildings(){if(bldMesh||bldLoading||!layers.buildings||!PH)return;bldLoading=true;fetch('data/ruse/buildings.json').then(r=>r.json()).then(B=>{
+  bldMesh=blockMesh(B);bldMeshes.push(bldMesh);site.nb=B.n.length;recolor();renderSite()})}
+// ---------- acquisitions: simulated pan-EU passes + the 26 real Ruse Sentinel-2 dates
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const day0=Date.UTC(2026,0,15),dayN=Date.UTC(2026,10,27),DAY=864e5;
+const SENS={S1:{n:'Sentinel-1 SAR',c:'#e9eef6',l:'S1'},S2:{n:'Sentinel-2 optical',c:'#b9c0ca',l:'S2'},SWOT:{n:'SWOT altimetry',c:'#8d96a5',l:'SWOT'},LT:{n:'Landsat TIRS thermal',c:'#6f7783',l:'Landsat thermal'},S3:{n:'Sentinel-3 SLSTR thermal',c:'#565d68',l:'S3 thermal'}};
+let sensOn={S1:1,S2:1,SWOT:1,LT:1,S3:1};
+const A=[];
+for(let t=day0,i=0;t<=dayN;t+=DAY,i++){const s=[];if(i%6===0)s.push('S1');if(i%5===2)s.push('S2');if(i%11===4)s.push('SWOT');if(i%8===3)s.push('LT');if(i%4===1&&i%8!==3)s.push('S3');
+  if(t===Date.UTC(2026,1,6)&&!s.includes('S1'))s.push('S1');if(t===dayN){if(!s.includes('S2'))s.push('S2');if(!s.includes('S1'))s.push('S1')}
+  const ri=site.dates.indexOf(t);if(ri>=0&&!s.includes('S2'))s.push('S2');
+  if(s.length)A.push({t,s,cloud:s.includes('S2')?Math.round(rnd()*60):null,ev:[],ruse:ri>=0?ri:undefined})}
+const tracked=D.filter(d=>d.t>=1&&!d.case);
+const named=rv.map((r,i)=>i).filter(i=>rv[i].n&&rv[i].r<=10&&rv[i].p.length>24);
+const DT={loss:['Reservoir level drop','Water area decrease','Meander channel dried','Riverbed narrowed'],gain:['Reservoir level rise','Water area increase','Channel re-wetted','New side channel','Spillway release'],th:['Warm-water plume','Reservoir surface warming']};
+const damEv=(d,kind,type,mag,val)=>({kind,type,mag,val,dam:D.indexOf(d),u:d.u,v:d.v,sys:d.sys,name:d.n,where:d.river});
+const rivEv=(ri,kind,type,mag,val)=>{const r=rv[ri],n=r.p.length/2,c=Math.floor(n*(.25+rnd()*.5)),i0=Math.max(0,c-5),i1=Math.min(n-1,c+5);return{kind,type,mag,val,ri,i0,i1,u:r.p[c*2],v:r.p[c*2+1],sys:r.c,name:r.n,where:fmtLL(r.p[c*2],r.p[c*2+1])}};
+const byName=n=>D.find(d=>d.n===n);const rivByName=n=>rv.findIndex(r=>r.n===n&&r.p.length>10);
+const danube=rivByName('Danube');const danSys=danube>=0?rv[danube].c:-1;
+A.forEach(a=>{
+  if(a.ruse!==undefined&&a.ruse>0){const i=a.ruse,da=RM.area[i]-RM.area[i-1],px=RM.changed[i];
+    if(px>3000)a.ev.push({kind:da<0?'loss':'gain',type:da<0?'Water area decrease':'Water area increase',mag:Math.min(.95,px/11000),val:`${da<0?'−':'+'}${Math.abs(da).toFixed(2)} km² since ${RM.dates[i-1].slice(5)}`,u:site.u,v:site.v,sys:danSys,name:site.name,where:'Sentinel-2, 20 m',site:true,real:true})}
+  if(a.t===dayN)return;
+  if(a.t===Date.UTC(2026,1,6)){a.ev.push(damEv(byName('Ivaylovgrad'),'gain','Spillway release',.98,'≈ 540 m³/s release, flood wave on the Arda'));a.ev.push(damEv(byName('Studen Kladenets'),'gain','Reservoir level rise',.82,'+2.6 m in 6 days'));a.ev.push(damEv(byName('Kardzhali'),'gain','Reservoir level rise',.74,'+1.9 m in 6 days'));const ri=rivByName('Evros');if(ri>=0)a.ev.push(rivEv(ri,'gain','Water area increase',.9,'Floodplain inundated, +38 km²'));return}
+  if(rnd()<.55)return;const n=1+Math.floor(rnd()*3);
+  for(let k=0;k<n;k++){const kind=rnd()<.52?'loss':'gain';const mag=+(rnd()*.7).toFixed(2);
+    if(a.s.includes('LT')&&rnd()<.25){const d=tracked[Math.floor(rnd()*tracked.length)];a.ev.push(damEv(d,'gain',DT.th[Math.floor(rnd()*2)],mag*.6,`+${(1+mag*4).toFixed(1)} °C at the surface`));continue}
+    if(rnd()<.55){const d=tracked[Math.floor(rnd()*tracked.length)];const type=kind==='loss'?DT.loss[Math.floor(rnd()*2)]:DT.gain[Math.floor(rnd()*2)];a.ev.push(damEv(d,kind,type,mag,type.includes('level')?`${kind==='loss'?'−':'+'}${(.3+mag*3).toFixed(1)} m`:`${kind==='loss'?'−':'+'}${(1+mag*9).toFixed(1)}% area`))}
+    else{const ri=named[Math.floor(rnd()*named.length)];const type=kind==='loss'?DT.loss[2+Math.floor(rnd()*2)]:DT.gain[2+Math.floor(rnd()*2)];a.ev.push(rivEv(ri,kind,type,mag,type.includes('narrow')?`−${Math.round(10+mag*60)} m width`:`${(.4+mag*3).toFixed(1)} km of channel`))}}});
+{const L=A[A.length-1];const eb=rivByName('Ebro'),lo=rivByName('Loire');
+ L.ev.push(Object.assign(damEv(byName('Kardzhali'),'loss','Reservoir level drop',.96,'−3.4 m since last pass, largest drop in 30 days'),{sensor:'SWOT'}));
+ L.ev.push(Object.assign(damEv(byName('Iron Gate I'),'loss','Reservoir level drop',.9,'−1.8 m today, less water than any pass this year'),{sensor:'S1'}));
+ L.ev.push(damEv(byName('Alqueva'),'loss','Water area decrease',.71,'−6.1% water area'));
+ if(lo>=0)L.ev.push(rivEv(lo,'loss','Riverbed narrowed',.55,'−42 m wetted width'));
+ if(eb>=0)L.ev.push(rivEv(eb,'gain','Channel re-wetted',.62,'1.4 km of old channel wet again'))}
+A.forEach((a,i)=>a.i=i);
+const LAST=A.length-1;const ruseAcq=A.filter(a=>a.ruse!==undefined);const ruseLast=ruseAcq[ruseAcq.length-1];
+const series={};tracked.forEach((d,k)=>{let lv=55+rnd()*25;series[d.n]=A.map(a=>{const doy=(a.t-day0)/DAY;lv+=Math.sin((doy+k*20)/40)*.6+(rnd()-.5)*1.2;a.ev.forEach(e=>{if(e.dam===D.indexOf(d)&&!DT.th.includes(e.type))lv+=(e.kind==='gain'?1:-1)*e.mag*8});lv=Math.max(18,Math.min(98,lv));return lv})});
+
+// ---------- downstream links: river path below a dam, towns and dams on it
+const ETA=km=>{const h=km/4;return h<1?'< 1 h':h<48?`~${Math.round(h)} h`:`~${Math.round(h/24)} days`};
+const dnKm=(d,u,v)=>{const o=d.ds;if(!o)return null;let b=-1,bd=1e9;for(let k=0;k<o.p.length;k+=2){const q=(o.p[k]-u)**2+(o.p[k+1]-v)**2;if(q<bd){bd=q;b=k/2}}const [a,c]=ll(u,v),[e,f]=ll(o.p[b*2],o.p[b*2+1]);const off=Math.hypot((a-e)*111,(c-f)*111*Math.cos(a*Math.PI/180));return off<8?o.cum[b]:null};
+const Yh=(u,v)=>{const h=hAny(u,v);return h>0?h*EX:-.2};
+let dnObj=null,dnGlow=null,dnDam=-1;const notified=new Set();
+function drawDown(i){dnDam=i;paintHL()}
+// paint river highlights into a texture the terrain shader reads, so the native river (JRC water) lights up instead of a drawn line
+let predKm=0;
+function predReach(i){return 0;if(i<0)return 0;const d=D[i];if(!d.ds)return 0;if(d.case)return d.ds.km;let m=0;[...selA].forEach(ai=>A[ai].ev.forEach(e=>{if(e.dam===i&&(e.kind==='loss'||/release/i.test(e.type)))m=Math.max(m,e.mag)}));return m?Math.min(d.ds.km,Math.round(40+m*320)):0}
+function paintHL(){const x=HLC.getContext('2d'),w=HLC.width,h=HLC.height;x.clearRect(0,0,w,h);x.globalCompositeOperation='lighter';x.lineCap=x.lineJoin='round';
+  const path=(p,a,b)=>{x.beginPath();for(let k=a;k<=b&&k*2+1<p.length;k++){const X0=p[k*2]*w,Y0=p[k*2+1]*h;k===a?x.moveTo(X0,Y0):x.lineTo(X0,Y0)}x.stroke()};
+  const selSys=(sel&&sel.sys!==undefined&&sel.sys!==null&&sel.sys>=0)?sel.sys:null;
+  x.filter='blur(1.2px)';
+  if(selSys!==null&&layers.rivers){x.strokeStyle='rgba(255,0,0,.75)';x.lineWidth=3;rv.forEach(r=>{if(r.c===selSys)path(r.p,0,r.p.length/2-1)})}
+  {const y=CHC.getContext('2d'),W2=CHC.width,H2=CHC.height;y.clearRect(0,0,W2,H2);y.globalCompositeOperation='lighter';y.lineCap=y.lineJoin='round';y.filter='blur(1.2px)';y.lineWidth=4;
+   if(layers.changes)evReach.forEach(e=>{const r=e._r||1,v=Math.round(255*(.4+.6*r));y.strokeStyle=e.kind==='gain'?`rgb(0,${v},0)`:`rgb(${v},0,0)`;const p=rv[e.ri].p;y.beginPath();for(let k=e.i0;k<=e.i1&&k*2+1<p.length;k++){const X0=p[k*2]*W2,Y0=p[k*2+1]*H2;k===e.i0?y.moveTo(X0,Y0):y.lineTo(X0,Y0)}y.stroke()});CHT.needsUpdate=true}
+  predKm=0;if(dnDam>=0&&D[dnDam].ds){const o=D[dnDam].ds,p=o.p,n=p.length/2;
+    for(let k=0;k<n-1;k++){const t=o.cum[k]/Math.max(1,o.km);x.strokeStyle=`rgba(0,255,0,${(1-.6*t).toFixed(3)})`;x.lineWidth=3.2;path(p,k,k+1)}
+    predKm=predReach(dnDam);if(predKm){x.filter='blur(1.5px)';for(let k=0;k<n-1&&o.cum[k]<predKm;k++){const t=o.cum[k]/predKm;x.strokeStyle=`rgba(0,0,255,${(1-.75*t).toFixed(3)})`;x.lineWidth=4.5;path(p,k,k+1)}}}
+  x.filter='none';x.globalCompositeOperation='source-over';HLT.needsUpdate=true;TU.predA.value=predKm?1:0}
+
+// ---------- Kakhovka 2023 case study (your Sentinel-1 radar story)
+const KL=KM.layers,kakDates=[...new Set(KL.flatMap(l=>l.scenes.map(x=>x.d)))].sort(),KEV=KM.event;
+const [k0,k1]=[uvOf(KM.ext[0],KM.ext[3]),uvOf(KM.ext[2],KM.ext[1])];
+const kak={name:'Kakhovka dam breach, 6 June 2023',box:[k0[0],k0[1],k1[0],k1[1]],u:(k0[0]+k1[0])/2,v:(k0[1]+k1[1])/2,di:kakDates.findIndex(d=>d>='2023-06-09'),loaded:false,cv:[],tex:[],masks:{},nb:0,play:null};
+const kakScene=(l,d)=>{let r=0;l.scenes.forEach((x,i)=>{if(x.d<=d)r=i});return r};
+function drape(geo,cv){const [L0,B0,L1,T1]=geo,g=new THREE.PlaneGeometry(1,1,120,80),p=g.attributes.position,uvA=g.attributes.uv;
+  for(let i=0;i<p.count;i++){const lon=L0+uvA.getX(i)*(L1-L0),lat=B0+uvA.getY(i)*(T1-B0),[u,v]=uvOf(lon,lat);p.setXYZ(i,X(u),Math.max(hAny(u,v),0)*EX+.03,Z(v))}
+  g.computeBoundingSphere();const t=new THREE.CanvasTexture(cv);t.anisotropy=TEX.anisotropy;const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));m.renderOrder=3;world.add(m);return[m,t]}
+function loadKak(){if(kak.loaded)return;kak.loaded=true;
+  KL.forEach((l,li)=>{const c=document.createElement('canvas');c.width=l.px[0];c.height=l.px[1];kak.cv[li]=c;const [m,t]=drape(l.geo,c);kak.tex[li]=t;kak.mesh=(kak.mesh||[]).concat(m);m.renderOrder=3+li});
+  drawKak();['kherson','novakakhovka','nikopol','enerhodar','zaporizhzhia'].reduce((pr,c)=>pr.then(()=>layers.buildings?fetch(`data/kak/bld_${c}.json`).then(r=>r.json()).then(B=>{bldMeshes.push(blockMesh(B));kak.nb+=B.n.length;recolor();if(sel&&sel.type==='kak')renderSite()}):null),Promise.resolve())}
+const kakMask=(li,d)=>{const k=li+'_'+d;if(kak.masks[k])return Promise.resolve(kak.masks[k]);return loadImg(`data/kak/${li}_${d}.png`).then(im=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);return kak.masks[k]=x.getImageData(0,0,im.width,im.height).data})};
+let kakTok=0;
+function drawKak(){if(!kak.loaded)return;const d=kakDates[kak.di],tok=++kakTok;
+  Promise.all(KL.map((l,li)=>kakMask(li,l.scenes[kakScene(l,d)].d))).then(ms=>{if(tok!==kakTok)return;ms.forEach((m,li)=>{const c=kak.cv[li],x=c.getContext('2d'),w=c.width,h=c.height,img=x.createImageData(w,h),o=img.data;
+    for(let k=0;k<w*h;k++){const j=k*4;let r=0,g=0,b=0,a=0;if(m[j]>127){r=64;g=230;b=204;a=.8*255}if(m[j+2]>200){r=255;g=138;b=107;a=255}else if(m[j+2]>100){r=201;g=245;b=98;a=255}o[j]=r;o[j+1]=g;o[j+2]=b;o[j+3]=a}
+    x.putImageData(img,0,0);kak.tex[li].needsUpdate=true})})}
+function selectKak(){loadKak();if(hiddenB.has('site')){hiddenB.delete('site');applyBoards()}select({type:'kak',dam:kakIdx,sys:D[kakIdx].sys,basin:basinOfSys[D[kakIdx].sys]})}
+function renderKak(el){const n=kakDates.length,W=320,H=120,t0=Date.parse(kakDates[0]),t1=Date.parse(kakDates[n-1]),px=d=>10+(Date.parse(d)-t0)/(t1-t0)*(W-20);
+  const r=KL[0].scenes,dn=KL[1].scenes,mr=Math.max(...r.map(x=>x.km2)),md=Math.max(...dn.map(x=>x.neu)),yr=v=>H-18-v/mr*(H-34),yd=v=>H-18-v/md*(H-34);const cd=kakDates[kak.di];
+  const ri=kakScene(KL[0],cd),di=kakScene(KL[1],cd),R0=r[ri],D0=dn[di];const ref=r.filter(x=>x.d<KEV).slice(-1)[0];
+  const days=Math.round((Date.parse(cd)-Date.parse(KEV))/864e5);
+  const chart=`<svg id="kc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kakhovka reservoir water and downstream flooding over time">
+   <line x1="${px(KEV)}" x2="${px(KEV)}" y1="4" y2="${H-16}" stroke="#ffb454" stroke-dasharray="3 3"/><text x="${px(KEV)+3}" y="12" font-size="9.5" fill="#ffb454">breach 6 Jun</text>
+   <path d="${r.map((x,i)=>(i?'L':'M')+px(x.d).toFixed(1)+' '+yr(x.km2).toFixed(1)).join('')}" fill="none" stroke="#33d6c2" stroke-width="1.6"/>
+   <path d="${dn.map((x,i)=>(i?'L':'M')+px(x.d).toFixed(1)+' '+yd(x.neu).toFixed(1)).join('')}" fill="none" stroke="#ff8a6b" stroke-width="1.3" stroke-dasharray="4 2"/>
+   <line x1="${px(cd)}" x2="${px(cd)}" y1="4" y2="${H-16}" stroke="#d6ff5c"/>
+   ${kakDates.map((d,i)=>`<circle data-k="${i}" cx="${px(d)}" cy="${H-10}" r="${i===kak.di?4.5:2.6}" fill="${i===kak.di?'#d6ff5c':'#e9eef6'}"/>`).join('')}
+   <text x="10" y="${H-0.5}" font-size="9.5" fill="#8d96a5">${kakDates[0]} to ${kakDates[n-1]}</text></svg>`;
+  el.innerHTML=H3('site','Case · real Sentinel-1 radar',`<button class="x" id="siteX" aria-label="Close case" title="Close case">×</button>`)+`<span class="big">${esc(kak.name)}</span>
+  <div class="note">${n} radar dates from your case study · reservoir ${Math.round(ref.km2)} km² before the breach${kak.nb?' · '+kak.nb.toLocaleString('en')+' housing blocks':''}</div>
+  ${chart}<div class="lg" style="grid-template-columns:1fr 1fr;display:grid"><div><i class="dot" style="background:#33d6c2"></i>Reservoir water, km²</div><div><i class="dot" style="background:#ff8a6b"></i>Newly flooded</div></div>
+  <p style="margin:6px 0;font-size:13px"><b>${cd}</b> · ${days<0?-days+' days before':days===0?'day of':days+' days after'} the breach. Reservoir ${Math.round(R0.km2)} km² (${Math.round(100*R0.km2/ref.km2)}% of before), ${Math.round(R0.lost)} km² gone. Downstream ${Math.round(D0.neu)} km² newly flooded.</p>
+  <div class="ctl"><button id="kPlay">${kak.play?'Pause':'Play'}</button><button id="kPrev" aria-label="Previous date">‹</button><button id="kNext" aria-label="Next date">›</button><button data-v="res">Reservoir</button><button data-v="down">Downstream</button><button data-v="all">Whole system</button></div>
+  <div class="lg" style="grid-template-columns:1fr 1fr 1fr;display:grid"><div><i class="dot" style="background:#40e6cc"></i>Water</div><div><i class="dot" style="background:#c9f562"></i>Dried</div><div><i class="dot" style="background:#ff8a6b"></i>Newly wet</div></div>`;
+  $('siteX').onclick=()=>select(null);
+  $('kc').addEventListener('click',e=>{const c=e.target.closest('circle');let k;if(c)k=+c.dataset.k;else{const r=$('kc').getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W;let bd=1e9;kakDates.forEach((d,i)=>{const q=Math.abs(px(d)-x);if(q<bd){bd=q;k=i}})}kak.di=k;drawKak();renderSite()});
+  $('kPrev').onclick=()=>{kak.di=Math.max(0,kak.di-1);drawKak();renderSite()};$('kNext').onclick=()=>{kak.di=Math.min(n-1,kak.di+1);drawKak();renderSite()};
+  $('kPlay').onclick=()=>{if(kak.play){clearInterval(kak.play);kak.play=null;renderSite();return}if(kak.di>=n-1)kak.di=0;kak.play=setInterval(()=>{kak.di++;if(kak.di>=n-1){clearInterval(kak.play);kak.play=null}drawKak();renderSite()},800);renderSite()};
+  el.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const g=b.dataset.v==='res'?KL[0].geo:b.dataset.v==='down'?KL[1].geo:KM.ext;const [a,c]=[uvOf(g[0],g[3]),uvOf(g[2],g[1])];flyBox([a[0],a[1],c[0],c[1]],1.1)})}
+
+// ---------- dam operator view
+let mode='mon',opDam=byName('Iron Gate I')?D.indexOf(byName('Iron Gate I')):0;const opSel=new Set();let opLog=[],opRecipientDam=null;
+function resetOperatorRecipients(){opSel.clear();opRecipientDam=null}
+const opDams=()=>D.map((d,i)=>i).filter(i=>D[i].t>=1||D[i].case||i===opDam).sort((a,b)=>D[a].n.localeCompare(D[b].n));
+function setMode(m,requestedDam){
+  mode=m;
+  const isOperator=m==='op';
+  app.classList.toggle('opmode',isOperator);
+  $('bMon').setAttribute('aria-pressed',!isOperator);
+  $('bOp').setAttribute('aria-pressed',isOperator);
+  if(isOperator){
+    if(hiddenB.delete('op'))applyBoards();
+    if(requestedDam!==undefined&&requestedDam!==sel?.dam){
+      resetOperatorRecipients();
+      selectDam(requestedDam);
+      return;
+    }
+    if(!sel){
+      resetOperatorRecipients();
+      selectDam(opDam);
+      return;
+    }
+    if(sel.dam!==undefined&&opDam!==sel.dam){
+      opDam=sel.dam;
+      resetOperatorRecipients();
+    }
+  }
+  renderDet();
+  renderOp();
+}
+function mappedDamFlow(d) {
+  const formatDams=links=>links?.map(([index, km])=>{
+    const other=D[index];
+    return `${esc(other.n)} · ${esc(other.cc)} · ~${km} km`;
+  }).join(', ') || 'None mapped';
+  return `<dl class="dam-flow" aria-label="Mapped dam connections">
+    <div><dt>Upstream dams</dt><dd>${formatDams(d.ds?.up)}</dd></div>
+    <div class="selected"><dt><span aria-hidden="true">↓</span> Selected dam</dt><dd>${esc(d.n)} · ${esc(d.cc)}</dd></div>
+    <div><dt><span aria-hidden="true">↓</span> Downstream dams</dt><dd>${formatDams(d.ds?.dn)}</dd></div>
+  </dl><div class="note">Mapped links and river distances are approximate.</div>`;
+}
+const damWarn=(i,ai)=>{const evs=[];(ai===undefined?[...selA]:[ai]).forEach(a=>A[a].ev.forEach(e=>{if(e.dam===i&&e.kind==='loss')evs.push(Object.assign({ai:a},e))}));return evs.sort((a,b)=>b.mag-a.mag)[0]};
+function basinAlerts(i){const d=D[i],out=[];[...selA].forEach(ai=>A[ai].ev.forEach(e=>{if(e.dam===i)return out.push(Object.assign({ai,pos:'At the dam',km:0},e));
+  if(e.sys!==d.sys||d.sys<0)return;const k=dnKm(d,e.u,e.v);out.push(Object.assign({ai,pos:k!==null?`${Math.round(k)} km downstream`:'Upstream or tributary',km:k!==null?k:-1},e))}));return out.sort((a,b)=>b.mag-a.mag)}
+function renderOp(){const el=$('op');if(mode!=='op'){el.hidden=true;return}el.hidden=false;
+  if(sel?.dam===undefined){
+    el.innerHTML=H3('op','Dam operator')+'<div class="note">Choose a dam on the map to inspect its connected river and towns.</div>';
+    return;
+  }
+  const i=opDam,d=D[i],o=d.ds||{cities:[],dn:[],up:[],km:0},w=d.case?null:damWarn(i);
+  const s=series[d.n],lvl=s?s[[...selA].sort((a,b)=>b-a)[0]]:null,al=d.case?[]:basinAlerts(i);
+  const sens=w?(SENS[w.sensor||'S2']||SENS.S2).n:'';
+  const cs=o.cities;
+  if(opRecipientDam!==i){
+    opRecipientDam=i;
+    if(!opSel.size&&!opLog.some(l=>l.dam===i))cs.forEach((c,k)=>{if(c[4]<=200)opSel.add(k)});
+  }
+  const msg=w?`${d.n} (${d.river}): ${w.type.toLowerCase()} ${w.val} on ${fmtD(A[w.ai].t)}, seen by ${sens}. Towns downstream on the ${d.river}: please check river levels and local plans.`:d.case?`${d.n} (${d.river}): dam breached on 6 June 2023. Expect rapid flooding downstream.`:`${d.n} (${d.river}): no level loss detected in the selected images. Routine notice.`;
+  el.innerHTML=H3('op','Dam operator')+`<label class="note" for="opPick">Your dam</label>
+  <select id="opPick" class="btn" style="width:100%;margin:2px 0 8px">${opDams().map(k=>`<option value="${k}" ${k===i?'selected':''}>${esc(D[k].n)} · ${esc(D[k].river)}, ${esc(D[k].cc)}</option>`).join('')}</select>
+  ${w?`<div class="warn"><b>Level loss at your dam</b>${esc(w.type)}: ${esc(w.val)} · ${fmtD(A[w.ai].t)} · ${esc(sens)}. ${cs.length} towns and ${o.dn.length} dams lie downstream.</div>`:d.case?`<div class="warn"><b>Breached, 6 June 2023</b>Real Sentinel-1 case study. Open the case on the right to step through the radar dates.</div>`:`<div class="note">No level loss at this dam in the selected images.</div>`}
+  ${s?`<div style="display:flex;justify-content:space-between;margin-top:6px"><span>Storage (simulated)</span><b style="font-family:var(--mono)">${lvl.toFixed(0)}%</b></div><div class="gauge"><i style="width:${lvl}%"></i></div>`:''}
+  ${predKm?`<div class="note" style="margin-top:6px"><span style="color:#ff7a70">Red on the map</span>: likely spread about ${predKm} km downstream, based on where water reached in the past and low ground beside the river.</div>`:''}
+  <h4>Basin alerts along the ${esc(d.river)}</h4>
+  <div class="lst">${al.length?al.slice(0,6).map((e,k)=>`<div><button class="lnk" data-al="${k}"><b>${esc(e.pos)}</b> · ${esc(e.name)}<br><span class="note">${esc(e.type)} · ${esc(e.val)} · ${fmtDs(A[e.ai].t)}</span></button></div>`).join(''):'<div class="note" style="border:0">No changes on this river system in the selected images. Widen the timeline to see more.</div>'}</div>
+  <h4>Connected dams</h4>
+  ${mappedDamFlow(d)}
+  <div class="note">Basin: ${esc(G.basins[basinOfSys[d.sys]]?.n||'not mapped')}.</div>
+  <h4>Downstream towns</h4>
+  <div class="towns">${cs.length?cs.map((c,k)=>`<label><input type="checkbox" data-t="${k}" ${opSel.has(k)?'checked':''}><span>${esc(c[0])} <small>${esc(c[5])}</small>${notified.has(i+':'+k)?' <span class="sent">notified</span>':''}</span><span class="km">${c[4]} km · ${ETA(c[4])}</span></label>`).join(''):'<div class="note">No towns found along the mapped river below this dam.</div>'}</div>
+  ${cs.length?`<div class="note">Distance along the river. Arrival assumes a flood wave of about 4 km/h, a rough guide only.</div>
+  <div class="ctl" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn" id="opNear">Within 200 km</button><button class="btn" id="opAll">All</button><button class="btn" id="opNone">None</button></div>
+  <textarea id="opMsg" rows="4" aria-label="Alert message">${esc(msg)}</textarea>
+  <button class="btn pri" id="opSend" ${opSel.size?'':'disabled'}>Notify ${opSel.size} town${opSel.size===1?'':'s'}</button>
+  <div class="note">Demo: nothing leaves this page. In production this would go to each town's civil-protection contact.</div>`:''}
+  ${opLog.length?`<h4>Sent</h4><div class="lst">${opLog.slice(-4).reverse().map(l=>`<div><b>${l.time}</b> · ${esc(D[l.dam].n)} to ${l.towns.length} towns<br><span class="note">${esc(l.towns.slice(0,5).join(', '))}${l.towns.length>5?' …':''}</span></div>`).join('')}</div>`:''}`;
+  $('opPick').onchange=()=>{opDam=+$('opPick').value;resetOperatorRecipients();if(D[opDam].case)selectKak();else selectDam(opDam)};
+  el.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{const e=al[+b.dataset.al];select({type:'dam',dam:i,sys:d.sys,basin:basinOfSys[d.sys]},false);flyBox([e.u-.012,e.v-.012,e.u+.012,e.v+.012])});
+  el.querySelectorAll('[data-t]').forEach(c=>c.onchange=()=>{const k=+c.dataset.t;c.checked?opSel.add(k):opSel.delete(k);renderOpKeepMsg()});
+  if($('opNear')){$('opNear').onclick=()=>{opSel.clear();cs.forEach((c,k)=>{if(c[4]<=200)opSel.add(k)});renderOpKeepMsg()};$('opAll').onclick=()=>{cs.forEach((c,k)=>opSel.add(k));renderOpKeepMsg()};$('opNone').onclick=()=>{opSel.clear();renderOpKeepMsg()};
+    $('opSend').onclick=()=>{const towns=[...opSel].sort((a,b)=>a-b).map(k=>cs[k][0]);[...opSel].forEach(k=>notified.add(i+':'+k));opLog.push({dam:i,towns,msg:$('opMsg').value,time:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})});opSel.clear();renderOp();labelHTML()}}}
+function renderOpKeepMsg(){const m=$('opMsg')?$('opMsg').value:null;renderOp();if(m!==null&&$('opMsg'))$('opMsg').value=m}
+
+// ---------- state
+let selA=new Set([LAST]),quick='latest',sel=null;
+let layers={clouds:1,water:1,s2:1,buildings:1,rivers:1,basins:1,dams:1,changes:1,cities:1};
+const visA=ai=>A[ai].s.some(s=>sensOn[s]);
+const colOfA=()=>{const arr=[...selA].sort((a,b)=>a-b);const m={};arr.forEach((ai,k)=>m[ai]=toHex(arr.length===1?hex2('#c9f562'):lerpC(hex2('#5d6b3f'),hex2('#e4ff8a'),k/(arr.length-1))));return m};
+const recOf=()=>{const arr=[...selA].sort((a,b)=>a-b);const m={};arr.forEach((ai,k)=>m[ai]=arr.length===1?1:.35+.65*k/(arr.length-1));return m};
+const activeEvents=()=>{const out=[];[...selA].forEach(ai=>A[ai].ev.forEach(e=>out.push(Object.assign({ai},e))));return out};
+
+// ---------- change markers
+const cg=new THREE.BufferGeometry();const cm=new THREE.ShaderMaterial({uniforms:{t:{value:0},pr:{value:renderer.getPixelRatio()}},transparent:true,depthTest:false,
+ vertexShader:`attribute vec3 color;attribute float aK,aM;varying vec3 vC;varying float vK;uniform float pr;void main(){vC=color;vK=aK;gl_PointSize=pr*(22.+aM*14.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec3 vC;varying float vK;uniform float t;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);if(r>1.)discard;
+  float dot=1.-smoothstep(.26,.34,r);float ph=fract(t*.5);float pulse=(1.-smoothstep(0.,.14,abs(r-(.3+ph*.65))))*(1.-ph)*.55;
+  gl_FragColor=vec4(vC,max(dot,pulse));}`});
+const chg=new THREE.Points(cg,cm);chg.renderOrder=6;chg.frustumCulled=false;world.add(chg);
+let hlObj=null,evReach=[];
+function drawChanges(){const ev=activeEvents(),rec=recOf();const YG=hex2('#c9f562'),CO=hex2('#ff8a6b');const cols={};const p=[],c=[],k=[],m=[],hp=[],hc=[];
+  ev.forEach(e=>{const r0=rec[e.ai],col=(e.kind==='gain'?CO:YG).map(v=>v*(.45+.55*r0));e._r=r0;p.push(X(e.u),Y(e.u,e.v)+1.2,Z(e.v));c.push(...col);k.push(e.kind==='gain'?1:0);m.push(e.mag);
+    if(e.ri!==undefined){const r=rv[e.ri];for(let i=e.i0;i<e.i1;i++){const u0=r.p[i*2],v0=r.p[i*2+1],u1=r.p[i*2+2],v1=r.p[i*2+3];hp.push(X(u0),Y(u0,v0)+.6,Z(v0),X(u1),Y(u1,v1)+.6,Z(v1));hc.push(...col,...col)}}});
+  cg.setAttribute('position',new THREE.Float32BufferAttribute(p,3));cg.setAttribute('color',new THREE.Float32BufferAttribute(c,3));cg.setAttribute('aK',new THREE.Float32BufferAttribute(k,1));cg.setAttribute('aM',new THREE.Float32BufferAttribute(m,1));
+  if(hlObj){world.remove(hlObj);hlObj.geometry.dispose()}hlObj=null;
+  evReach=ev.filter(e=>e.ri!==undefined);paintHL();
+  chg.visible=!!layers.changes;if(hlObj)hlObj.visible=!!layers.changes}
+
+// ---------- recolour for selection and layers
+function recolor(){const hi=[.86,1,.97],base=[.2,.84,.76];const selSys=(sel&&sel.sys!==undefined&&sel.sys!==null&&sel.sys>=0)?sel.sys:null,selB=sel&&sel.basin!==undefined?sel.basin:null;
+  rseg.forEach((ri,s)=>{const c=selSys!==null&&sysOf[ri]===selSys?hi:[0,0,0];rcol.set(c,s*6);rcol.set(c,s*6+3)});
+  rivLines.geometry.setColors(rcol);rivGlow.geometry.setColors(rcol);const sysView=selSys!==null&&sel&&(sel.type==='river'||sel.type==='basin');rivLines.visible=rivGlow.visible=!!layers.rivers&&sysView;
+  lkcol.forEach((li,s)=>{const c=selSys!==null&&lakeSys[li]===selSys?[.6,1,.92]:[0,0,0];lkc.set(c,s*6);lkc.set(c,s*6+3)});lakeLines.geometry.setColors(lkc);lakeLines.visible=!!layers.rivers&&sysView;
+  bSeg.forEach((bi,s)=>{const c=selB!==null&&bi===selB?[.75,1,.95]:base.map(x=>x*.42);bcol.set(c,s*6);bcol.set(c,s*6+3)});basinObj.geometry.setColors(bcol);basinObj.visible=!!layers.basins;
+  D.forEach((d,i)=>dsel[i]=sel&&((sel.type==='dam'&&sel.dam===i)||(selSys!==null&&d.sys===selSys))?1:0);dg.attributes.aS.needsUpdate=true;dams.visible=stems.visible=!!layers.dams;TU.uDams.value=0;
+  TU.dim.value=sel&&sel.type!=='site'&&sel.type!=='kak'&&!tagusView?1:0;if(kak.mesh)kak.mesh.forEach(m=>m.visible=!tagusView&&!!layers.s2);TU.water.value=layers.water;
+  if(ovMesh){ovMesh.visible=!tagusView&&!!layers.s2&&site.showRGB;if(!layers.s2||tagusView)TU.scOn.value=0;else if(site.loaded)drawSite()}paintHL();bldMeshes.forEach(m=>m.visible=!tagusView&&!!layers.buildings);applyTagusLayers()}
+
+// ---------- selection and camera
+function systemInfo(sys){const rs=rv.filter(r=>r.c===sys);const names=[...new Set(rs.filter(r=>r.n).sort((a,b)=>a.r-b.r).map(r=>r.n))];let km=0;rs.forEach(r=>{for(let k=0;k<r.p.length-2;k+=2){const [a,b]=ll(r.p[k],r.p[k+1]),[c,d]=ll(r.p[k+2],r.p[k+3]);km+=Math.hypot((c-a)*111,(d-b)*111*Math.cos(a*Math.PI/180))}});
+  return{names,km,lakes:lakeSys.filter(s=>s===sys).length,dams:D.filter(d=>d.sys===sys)}}
+const bboxOf=list=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;list.forEach(([u,v])=>{a=Math.min(a,u);b=Math.min(b,v);c=Math.max(c,u);d=Math.max(d,v)});return[a,b,c,d]};
+function select(s,fly=true){sel=s;if(s?.dam!==undefined&&mode==='op'&&opDam!==s.dam){opDam=s.dam;resetOperatorRecipients()}drawDown(s&&s.dam!==undefined?s.dam:-1);recolor();renderDet();renderSum();renderSite();renderOp();labelHTML();if(s&&fly){let pts=[];
+  if(s.type==='kak'){pts=[uvOf(32.35,47.0),uvOf(34.1,46.5)]}
+  else if(s.type==='dam'){const d=D[s.dam];pts=[[d.u-.03,d.v-.03],[d.u+.03,d.v+.03]];if(d.ds){const p=d.ds.p,lim=d.ds.cum.findIndex(k=>k>70);for(let k=0;k<(lim<0?p.length/2:lim);k+=4)pts.push([p[k*2],p[k*2+1]])}}
+  else if(s.type==='site'){pts=[[site.box[0],site.box[1]],[site.box[2],site.box[3]]]}
+  else if(s.sys!==undefined&&s.sys!==null){rv.forEach(r=>{if(r.c===s.sys)for(let k=0;k<r.p.length;k+=8)pts.push([r.p[k],r.p[k+1]])})}
+  else if(s.type==='basin'){const b=G.basins[s.basin];for(let k=0;k<b.p.length;k+=2)pts.push([b.p[k],b.p[k+1]])}
+  if(pts.length)flyBox(bboxOf(pts),s.type==='site'?.95:s.type==='kak'?1.25:s.type==='dam'?1.2:1.5)}if(!s&&fly)flyTo(home.t,home.p)}
+const selectDam=i=>{const d=D[i];if(d.case)return selectKak();select({type:'dam',dam:i,sys:d.sys>=0?d.sys:undefined,basin:d.sys>=0?basinOfSys[d.sys]:undefined})};
+const selectSys=(sys,name)=>select({type:'river',sys,name,basin:basinOfSys[sys]});
+function selectSite(){loadSite();if(hiddenB.has('site')){hiddenB.delete('site');applyBoards()}selA=new Set(ruseAcq.slice(-6).map(a=>a.i));quick='';changeSel();select({type:'site',sys:danSys,basin:basinOfSys[danSys]})}
+let fly=null;
+const flyTo=(t,p,duration=1400)=>{fly={t0:ctl.target.clone(),p0:cam.position.clone(),t1:t.clone(),p1:p.clone(),s:performance.now(),duration}};
+const dirOf=()=>is2d?new THREE.Vector3(0,1,.0008):new THREE.Vector3(.1,.72,.68).normalize();
+function flyBox([a,b,c,d],k=1.5){const t=new THREE.Vector3(X((a+c)/2),0,Z((b+d)/2));const span=Math.max((c-a)*SX,(d-b)*SZ,1.2);flyTo(t,t.clone().add(dirOf().multiplyScalar(span*k+1)))}
+let is2d=false;
+function setDim(two){is2d=two;$('b3d').setAttribute('aria-pressed',!two);$('b2d').setAttribute('aria-pressed',two);ctl.enableRotate=!two;const t=ctl.target.clone(),d=cam.position.distanceTo(t);flyTo(t,t.clone().add(dirOf().multiplyScalar(d)))}
+window.dam={flyBox:(b,k)=>flyBox(b,k),siteZoom:(fx,fy,f)=>{const [a,b,c,d]=site.box,w=(c-a)*f,h=(d-b)*f,x=a+(c-a)*fx,y=b+(d-b)*fy;flyBox([x-w/2,y-h/2,x+w/2,y+h/2],1.1)},pickRiver:(x,y)=>pickRiver(x,y),zoomSpot:r=>zoomSpot(r),selectSys:(c,n)=>selectSys(c,n),selectSite,selectKak,setMode,selectDam:i=>selectDam(i),setDim:t=>setDim(t),applyBoards};if(location.hash==='#op')setTimeout(()=>setMode('op'),200);if(location.hash==='#kak')setTimeout(selectKak,200);if(location.hash==="#ruse")setTimeout(selectSite,200);if(location.hash==="#2d")setTimeout(()=>setDim(true),200);
+$('bMon').onclick=()=>setMode('mon');$('bOp').onclick=()=>setMode('op');$('b3d').onclick=()=>setDim(false);$('b2d').onclick=()=>setDim(true);
+
+// ---------- picking
+const sp=new THREE.Vector3();
+const toScreen=(x,y,z)=>{sp.set(x,y*world.scale.y,z).project(cam);return[(sp.x+1)/2*stage.clientWidth,(1-sp.y)/2*stage.clientHeight,sp.z]};
+function pickDam(mx,my){let best=-1,bd=14;D.forEach((d,i)=>{const [x,y,z]=toScreen(X(d.u),d.wy+2.2,Z(d.v));if(z>1)return;const dd=Math.hypot(x-mx,y-my);if(dd<bd){bd=dd;best=i}});return best}
+let pickK=0;function pickRiver(mx,my){let best=-1,bd=9;rv.forEach((r,i)=>{for(let k=0;k<r.p.length;k+=2){const u=r.p[k],v=r.p[k+1];const [x,y,z]=toScreen(X(u),Y(u,v),Z(v));if(z>1)continue;const dd=Math.hypot(x-mx,y-my);if(dd<bd){bd=dd;best=i;pickK=k}}});return best}
+// with a river system open, clicking a spot on it zooms right in there (opens the detailed site and buildings where we have them)
+function zoomSpot(ri){const r=rv[ri],u=r.p[pickK],v=r.p[pickK+1];const inB=b=>u>b[0]&&u<b[2]&&v>b[1]&&v<b[3];
+  if(inB(site.box))return selectSite();if(inB(kak.box))loadKak();if(!site.loaded&&Math.hypot(u-site.u,v-site.v)<.02)loadSite();
+  const t=new THREE.Vector3(X(u),0,Z(v));const fine=['bg','kak'].some(k=>patches[k]&&inB(patches[k].b));flyTo(t,t.clone().add(dirOf().multiplyScalar(fine?4.5:16)))}
+function pickKak(mx,my){const d=D[kakIdx];const [x,y,z]=toScreen(X(d.u),d.wy+2.2,Z(d.v));return z<1&&Math.hypot(x-mx,y-my)<16}
+function pickSite(mx,my){const [x0,y0]=toScreen(X(site.box[0]),0,Z(site.box[1])),[x1,y1]=toScreen(X(site.box[2]),0,Z(site.box[3]));return Math.abs(x1-x0)>30?(mx>Math.min(x0,x1)&&mx<Math.max(x0,x1)&&my>Math.min(y0,y1)&&my<Math.max(y0,y1)):Math.hypot(mx-(x0+x1)/2,my-(y0+y1)/2)<14}
+let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const r=renderer.domElement.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  if(tagusView) return;
+  const di=pickDam(mx,my);if(di>=0)return selectDam(di);if(pickKak(mx,my))return selectKak();if(pickSite(mx,my))return selectSite();const ri=pickRiver(mx,my);if(ri>=0){if(sel&&(sel.type==='river'||sel.type==='basin')&&sel.sys===rv[ri].c)return zoomSpot(ri);return selectSys(rv[ri].c,rv[ri].n)}select(null,false)});
+const tip=$('tip');
+renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons)return;const r=renderer.domElement.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;const di=pickDam(mx,my);
+  let html='';if(di>=0){const d=D[di];html=`<b>${esc(d.n)}</b> · ${esc(d.river)} · ${esc(d.cc)}<br><span class="note">${d.case?'Breached 2023 · real radar case study':['Inventory only','Area tracked','Fully analysed'][d.t]}${d.ds&&d.ds.cities.length?` · ${d.ds.cities.length} towns downstream`:''}</span>`}else if(pickSite(mx,my))html=`<b>${esc(site.name)}</b><br><span class="note">26 real Sentinel-2 water masks · click to open</span>`;
+  if(html){tip.innerHTML=html;tip.style.display='block';tip.style.left=(mx+14)+'px';tip.style.top=(my+10)+'px';renderer.domElement.style.cursor='pointer'}else{tip.style.display='none';renderer.domElement.style.cursor=''}});
+
+// ---------- labels and callouts
+const labels=$('labels');
+const NONEU=new Set(['Manchester','Sousse','Lviv','Odessa','Zhytomyr','Dnipro','Birmingham','Belfast','İzmir','Bursa','Konya','Kristiansand','Hammerfest','Oujda','Podgorica','Kaliningrad','Pskov','Bryansk','Smolensk','Petrozavodsk','Bern','Pristina','Skopje','Annaba','Constantine','Brest','Tunis','Sevastopol','Glasgow','Tromsø','Trondheim','Bergen','Fez','Rabat','Chișinău','Murmansk','Oran','Belgrade','Tirana','Minsk','Sarajevo','Ankara','Zürich','Oslo','St.  Petersburg','St. Petersburg','Algiers','Kyiv','Geneva','London','Istanbul','Edinburgh']);
+const cities=PL.filter(p=>!NONEU.has(p[0])).map(p=>{const [u,v]=uvOf(p[1],p[2]);return{n:p[0],u,v,r:p[3]}});
+const topEvents=(ev,n)=>ev.slice().sort((a,b)=>b.mag-a.mag).slice(0,n);
+function reportEvents(){const top=topEvents(A[LAST].ev,3).map(e=>Object.assign({ai:LAST},e));const re=topEvents(ruseLast.ev,1)[0];if(re)top.splice(1,0,Object.assign({ai:ruseLast.i},re));return top}
+function labelHTML(){const parts=[];
+  G.basins.slice(0,14).forEach((b,i)=>parts.push(`<div class="lb basin" data-b="${i}">${esc(b.n)}</div>`));
+  cities.forEach((c,i)=>parts.push(`<div class="lb city" data-ci="${i}">${esc(c.n)}</div>`));
+  D.forEach((d,i)=>{if(d.t===2||(sel&&dsel[i]))parts.push(`<div class="lb dam" data-d="${i}">${esc(d.n)}<small>${esc(d.river)}</small></div>`)});
+  if(dnDam>=0&&D[dnDam].ds)D[dnDam].ds.cities.forEach((c,k)=>parts.push(`<div class="lb risk${notified.has(dnDam+':'+k)?' ok':''}" data-rk="${k}">${esc(c[0])}<small>${c[4]} km</small></div>`));
+  reportEvents().slice(0,3).forEach((e,k)=>parts.push(`<div class="co" data-c="${k}"><svg width="1" height="1"><line x1="0" y1="0" x2="0" y2="0" stroke="#fff" stroke-opacity=".6"/><circle r="3" fill="#fff"/></svg><div class="box" data-go="${k}"><b>${esc(e.type)}${e.real?'<span class="real">REAL</span>':''}</b>${esc(e.name)} · ${esc(e.val)}</div></div>`));
+  labels.innerHTML=parts.join('')}
+labels.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)goEvent(reportEvents()[+b.dataset.go])});
+let showCo=true;
+function clHTML(){labels.querySelectorAll('.lb.cl').forEach(e=>e.remove());euCl.forEach((L,li)=>L.c.forEach((c,ci)=>{const e=document.createElement('div');e.className='lb cl';e.dataset.cl=li+'_'+ci;e.textContent=c.n>999?(c.n/1000).toFixed(1)+'k':c.n;e.style.display='none';labels.appendChild(e)}))}
+function placeLabels(){const W=stage.clientWidth,H=stage.clientHeight;const dist=cam.position.distanceTo(ctl.target);const occ=[];
+  const free=(x,y,w,h)=>{for(const o of occ)if(x<o[0]+o[2]&&x+w>o[0]&&y<o[1]+o[3]&&y+h>o[1])return false;occ.push([x,y,w,h]);return true};
+  const lw=hiddenB.has('src')&&hiddenB.has('rep')&&hiddenB.has('key')?20:340,rw=app.classList.contains('noR')?20:360;
+  const ev=reportEvents();
+  labels.querySelectorAll('.co').forEach(el=>{const k=+el.dataset.c,e=ev[k];const [x,y,z]=toScreen(X(e.u),Y(e.u,e.v)+1,Z(e.v));
+    if(!showCo||hiddenB.has('rep')||z>1||x<lw||y<70||x>W-rw||y>H-150||(sel&&sel.type==='site'&&e.site)){el.style.display='none';return}el.style.display='';
+    let bx=x+40,by=y-70;if(bx+240>W-rw)bx=x-270;bx=Math.max(lw,Math.min(W-rw-240,bx));by=Math.max(72,Math.min(H-220,by));
+    for(let it=0;it<4;it++){let hit=false;for(const o of occ)if(bx<o[0]+o[2]&&bx+240>o[0]&&by<o[1]+o[3]&&by+64>o[1]){by=o[1]+o[3]+8;hit=true}if(!hit)break}if(by>H-210){el.style.display='none';return}occ.push([bx,by,240,64]);
+    const dx=bx-x,dy=by-y;el.style.transform=`translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`;const box=el.querySelector('.box');box.style.left=dx+'px';box.style.top=dy+'px';
+    const ln=el.querySelector('line');ln.setAttribute('x2',dx+(dx<0?230:0));ln.setAttribute('y2',dy+20)});
+  labels.querySelectorAll('.lb.risk').forEach(el=>{const c=dnDam>=0&&D[dnDam].ds?D[dnDam].ds.cities[+el.dataset.rk]:null;if(!c){el.style.display='none';return}const [u,v]=uvOf(c[1],c[2]);const [x,y,z]=toScreen(X(u),Y(u,v)+.5,Z(v));const show=z<1&&x>0&&x<W&&y>64&&free(x-5,y-8,c[0].length*7+50,16);el.style.display=show?'':'none';if(show)el.style.transform=`translate(${(x-5).toFixed(0)}px,${(y-8).toFixed(0)}px)`});
+  labels.querySelectorAll('.lb.dam').forEach(el=>{const d=D[+el.dataset.d];const [x,y,z]=toScreen(X(d.u),d.wy+2.2,Z(d.v));const show=layers.dams&&z<1&&(dist<700||dsel[+el.dataset.d])&&free(x+8,y-8,110,16);el.style.display=show?'':'none';if(show)el.style.transform=`translate(${(x+10).toFixed(0)}px,${(y-8).toFixed(0)}px)`});
+  {const lv=dist<170?-1:euCl.findIndex(L=>dist>=L.dmin);labels.querySelectorAll('.lb.cl').forEach(el=>{const [li,ci]=el.dataset.cl.split('_').map(Number);if(li!==lv||!layers.dams){el.style.display='none';return}const c=euCl[li].c[ci];const [x,y,z]=toScreen(X(c.u),Y(c.u,c.v)+.5,Z(c.v));const w=c.n>99?28:c.n>9?22:18;const show=z<1&&x>lw&&x<W-rw&&y>64&&y<H-150&&free(x-w/2-2,y-9,w+4,20);el.style.display=show?'':'none';if(show)el.style.transform=`translate(${(x-w/2).toFixed(0)}px,${(y-9).toFixed(0)}px)`;el.style.minWidth=w+'px'})}
+  labels.querySelectorAll('.lb.city').forEach(el=>{const c=cities[+el.dataset.ci];const [x,y,z]=toScreen(X(c.u),Y(c.u,c.v)+.5,Z(c.v));const lim=dist>480?-1:dist>260?2:dist>130?4:dist>50?7:11;const show=layers.cities&&z<1&&c.r<=lim&&x>0&&x<W&&free(x-4,y-8,c.n.length*7+10,16);el.style.display=show?'':'none';if(show)el.style.transform=`translate(${(x-4).toFixed(0)}px,${(y-8).toFixed(0)}px)`});
+  labels.querySelectorAll('.lb.basin').forEach(el=>{const b=G.basins[+el.dataset.b];const [x,y,z]=toScreen(X(b.cu),Y(b.cu,b.cv)+3,Z(b.cv));const w=b.n.length*8;const show=layers.basins&&z<1&&dist<1300&&dist>60&&x>0&&x<W&&free(x-w/2,y-8,w,16);el.style.display=show?'':'none';if(show)el.style.transform=`translate(${(x-w/2).toFixed(0)}px,${(y-8).toFixed(0)}px)`})}
+function goEvent(e){if(e.site)return selectSite();if(e.dam!==undefined)selectDam(e.dam);else{select({type:'river',sys:e.sys,name:e.name,basin:basinOfSys[e.sys]},false);flyBox([e.u-.015,e.v-.015,e.u+.015,e.v+.015])}}
+
+// ---------- panels
+const fmtD=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const fmtDs=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+function renderSrc(){const L=A[LAST],N=Math.round((dayN-day0)/DAY);const nx=(m,r)=>{let i=N+1;while(i%m!==r)i++;return day0+i*DAY};const lS1=[...A].reverse().find(a=>a.s.includes('S1')),lS2=[...A].reverse().find(a=>a.s.includes('S2'));
+  $('src').innerHTML=H3('src','Data')+`<div class="srcm"><div class="sl">Copernicus <b>Sentinel-1</b> radar · <b>Sentinel-2</b> optical</div><div class="sl">Galileo positioning</div>
+  <div class="pass"><div><span>Last pass</span><b>${fmtDs(L.t)}</b><em>${L.s.map(k=>SENS[k]?SENS[k].l:k).join(' + ')}</em></div><div><span>Next pass</span><b>${fmtDs(Math.min(nx(6,0),nx(5,2)))}</b><em>S1 ${fmtDs(nx(6,0))} · S2 ${fmtDs(nx(5,2))}</em></div></div></div>
+  <details><summary>Other sources</summary><dl><dt>Level</dt><dd>SWOT KaRIn altimetry</dd><dt>Thermal</dt><dd>Landsat 8/9 TIRS (100 m), Sentinel-3 SLSTR (1 km)</dd><dt>Water gradient</dt><dd>JRC Global Surface Water occurrence, 1984–2021</dd><dt>Terrain</dt><dd>AWS Terrain Tiles: ~1 km Europe, ~150 m Bulgaria, lower Danube and Kakhovka, ~14 m Ruse</dd><dt>Buildings</dt><dd>Overture Maps; heights partly estimated, Kakhovka towns as simple blocks</dd><dt>Case study</dt><dd>Kakhovka 2023, Sentinel-1 radar</dd><dt>Towns</dt><dd>Overture Maps localities</dd><dt>Dams</dt><dd>Overture Maps / OpenStreetMap, all of Europe (crest 120 m+ or named)</dd></dl></details>`}
+function renderRep(){const L=A[LAST],top=reportEvents();const e0=top[0];
+  $('rep').innerHTML=H3('rep',`Since the latest image · ${fmtDs(L.t)}`)+`
+  <div class="head">${L.ev.length} changes across Europe. Biggest: ${esc(e0.name)}, ${esc(e0.type.toLowerCase())} (${esc(e0.val)}).</div>
+  <ol>${top.map((e,k)=>`<li><button data-k="${k}"><span class="n">${k+1}</span><span class="t">${esc(e.name)} · ${esc(e.type)}${e.real?'<span class="real">REAL</span>':''}</span><span class="s">${esc(e.val)}${e.real?' · '+fmtDs(A[e.ai].t):''}</span></button></li>`).join('')}</ol>
+  <div class="note" style="margin-top:6px">Items marked REAL come from your Sentinel-2 masks. The rest are simulated for the mock-up.</div>`;
+  $('rep').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>goEvent(top[+b.dataset.k]))}
+function evInScope(){let ev=activeEvents();if(sel&&sel.type==='kak')return[];if(sel&&sel.type==='site')ev=ev.filter(e=>e.site);else if(sel&&sel.sys!==undefined&&sel.sys!==null&&sel.sys>=0)ev=ev.filter(e=>e.sys===sel.sys);else if(sel&&sel.type==='basin')ev=ev.filter(e=>basinOfSys[e.sys]===sel.basin);return ev}
+function renderSum(){if(sel&&sel.type==='kak'){$('sum').innerHTML=H3('sum','Changes · Kakhovka case')+`<div class="note">This case runs on its own 2023 radar dates, so the 2026 timeline does not apply. Use the chart in the case panel to move through time.</div>`;return}const ev=evInScope(),cols=colOfA(),arr=[...selA].sort((a,b)=>a-b);
+  const loss=ev.filter(e=>e.kind==='loss').length,gain=ev.length-loss;const dm=new Set(ev.filter(e=>e.dam!==undefined).map(e=>e.dam)).size,rr=ev.filter(e=>e.ri!==undefined||e.site).length;
+  const types=[...DT.loss,...DT.gain,...DT.th].map(t=>[t,ev.filter(e=>e.type===t).length,DT.loss.includes(t)]).filter(x=>x[1]);const mx=Math.max(1,...types.map(x=>x[1]));
+  const span=arr.length===1?fmtD(A[arr[0]].t):`${fmtDs(A[arr[0]].t)} to ${fmtD(A[arr[arr.length-1]].t)}`;
+  const scope=sel?(sel.type==='kak'?'Kakhovka (2023 case, own dates)':sel.type==='dam'?D[sel.dam].n+' system':sel.type==='site'?site.name:sel.type==='basin'?G.basins[sel.basin].n+' basin':(sel.name||'River')+' system'):'All Europe';
+  $('sum').innerHTML=H3('sum',`Changes · ${esc(scope)}`)+`<div class="note" style="margin:-4px 0 8px">${arr.length} image${arr.length>1?'s':''} · ${span}</div>
+  <div class="kpis"><div><b>${ev.length}</b><span>changes</span></div><div><b>${dm}</b><span>dams</span></div><div><b>${rr}</b><span>river reaches</span></div></div>
+  <div class="row"><span>Water lost</span><b>${loss}</b></div><div class="row"><span>Water gained</span><b>${gain}</b></div>
+  <div class="bars">${types.map(([t,n,l])=>`<div class="b"><span>${esc(t)}</span><i class="${l?'loss':''}" style="width:${n/mx*100}%"></i><span>${n}</span></div>`).join('')||'<div class="note">No changes detected in this selection.</div>'}</div>
+  ${arr.length>1?`<div class="seriesl">${arr.slice(-8).map(ai=>`<div><i class="dot" style="background:${cols[ai]}"></i><span>${fmtD(A[ai].t)}</span><span>${A[ai].ev.length} changes</span></div>`).join('')}${arr.length>8?`<div class="note">+ ${arr.length-8} earlier images</div>`:''}</div>`:''}`}
+function spark(vals,marks,w=300,h=54){const mn=Math.min(...vals),mx=Math.max(...vals),xs=i=>i/(vals.length-1)*w,ys=v=>h-4-(v-mn)/(mx-mn||1)*(h-8);
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="display:block;width:100%;height:${h}px"><path d="${vals.map((v,i)=>(i?'L':'M')+xs(i).toFixed(1)+' '+ys(v).toFixed(1)).join('')}" fill="none" stroke="#33d6c2" stroke-width="1.5" vector-effect="non-scaling-stroke"/>${marks.map(([i,c])=>`<circle cx="${xs(i)}" cy="${ys(vals[i])}" r="3.5" fill="${c}"/>`).join('')}</svg>`}
+const clearBtn=`<button class="x" id="detX" aria-label="Clear selection" title="Clear selection">×</button>`;
+function renderDet(){const el=$('det');if(!sel||sel.type==='site'||sel.type==='kak'){el.hidden=true;return}el.hidden=false;const cols=colOfA();
+  if(sel.type==='dam'){const d=D[sel.dam],s=series[d.n];const evs=[];A.forEach(a=>a.ev.forEach(e=>{if(e.dam===sel.dam)evs.push([a,e])}));
+    const lvl=s?s[[...selA].sort((a,b)=>b-a)[0]]:null;
+    el.innerHTML=H3('det','Dam',clearBtn)+`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="big">${esc(d.n)}</span><span class="badge t${d.t}">${['Inventory','Area tracked','Fully analysed'][d.t]}</span></div>
+    <div class="note">${esc(d.river)} · ${esc(d.cc)} · ${d.lat.toFixed(2)}°N ${Math.abs(d.lon).toFixed(2)}°${d.lon<0?'W':'E'} · position approximate</div>
+    ${s?`<div style="margin-top:8px;display:flex;justify-content:space-between"><span>Storage (simulated)</span><b style="font-family:var(--mono)">${lvl.toFixed(0)}%</b></div><div class="gauge"><i style="width:${lvl}%"></i></div>${spark(s,[...selA].map(ai=>[ai,cols[ai]]))}<div class="note">Since ${fmtDs(day0)} · dots = selected images</div>`:'<p class="note">Inventory only: no water tracking yet.</p>'}
+    ${mappedDamFlow(d)}
+    ${evs.length?`<div class="lst" style="margin-top:8px">${evs.slice(-4).reverse().map(([a,e])=>`<div><b>${fmtDs(a.t)}</b> · ${esc(e.type)} · ${esc(e.val)}</div>`).join('')}</div>`:''}
+    ${d.ds&&d.ds.cities.length?`<div class="note" style="margin-top:8px">Downstream, shown in amber on the map: ${d.ds.cities.slice(0,5).map(c=>esc(c[0])+' '+c[4]+' km').join(', ')}${d.ds.cities.length>5?` and ${d.ds.cities.length-5} more`:''}.</div>`:''}
+    ${predKm?`<div class="warn" style="margin-top:8px"><b>Likely spread, shown in red</b>About ${predKm} km below the dam: ground beside the river that flooded in the past (JRC water history 1984–2021) or sits only a few metres above it. The released water itself is shown brighter along the river.</div>`:''}
+    ${mode!=='op'?`<button class="btn" id="goOp" style="margin-top:8px;width:100%">Open in the dam operator view</button>`:''}`;if($('goOp'))$('goOp').onclick=()=>setMode('op')}
+  else if(sel.type==='basin'){const b=G.basins[sel.basin];el.innerHTML=H3('det','Basin',clearBtn)+`<span class="big">${esc(b.n)}</span><p class="note">Outline derived from the terrain model, about ${(b.a*11).toLocaleString('en')} km².</p>`}
+  else{const info=systemInfo(sel.sys);el.innerHTML=H3('det','River system',clearBtn)+`<span class="big">${esc(info.names[0]||sel.name||'River')}</span>
+    <div class="note">${esc(info.names.slice(1,6).join(', '))}${info.names.length>6?' …':''}</div>
+    <div class="row" style="border:0"><span>Mapped channel length</span><b>${Math.round(info.km).toLocaleString('en')} km</b></div><div class="row"><span>Connected lakes</span><b>${info.lakes}</b></div><div class="row"><span>Dams in sample</span><b>${info.dams.length}</b></div>
+    ${info.dams.length?`<div class="cas">${info.dams.sort((a,b)=>b.z-a.z).map((x,i)=>`${i?'→':''}<span>${esc(x.n)}</span>`).join('')}</div>`:''}
+    ${sel.sys===danSys?`<button class="btn" id="goSite" style="margin-top:8px;width:100%">Open the Ruse–Giurgiu site (26 real images)</button>`:''}`;
+    if($('goSite'))$('goSite').onclick=selectSite}
+  $('detX').onclick=()=>select(null)}
+let playT=null;
+function renderSite(){const el=$('site');if(sel&&sel.type==='kak'){el.hidden=false;return renderKak(el)}if(!sel||sel.type!=='site'){el.hidden=true;return}el.hidden=false;const ds=siteDates(),cols=colOfA();
+  const n=RM.area.length,mn=Math.min(...RM.area),mx=Math.max(...RM.area),W=320,H=110,px=i=>8+i/(n-1)*(W-16),py=v=>H-16-(v-mn)/(mx-mn)*(H-32);
+  const aiOf=i=>ruseAcq[i].i;
+  const chart=`<svg id="sc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sentinel-2 water area at Ruse over time"><path d="${RM.area.map((v,i)=>(i?'L':'M')+px(i).toFixed(1)+' '+py(v).toFixed(1)).join('')}" fill="none" stroke="#33d6c2" stroke-width="1.6"/>${RM.area.map((v,i)=>{const c=cols[aiOf(i)];return `<circle data-i="${i}" cx="${px(i)}" cy="${py(v)}" r="${c?4.5:2.6}" fill="${c||'#e9eef6'}"/>`}).join('')}<text x="8" y="11" font-size="10" fill="#8d96a5">${mx.toFixed(1)} km²</text><text x="8" y="${H-3}" font-size="10" fill="#8d96a5">${mn.toFixed(1)} km² · ${RM.dates[0].slice(5)} to ${RM.dates[n-1].slice(5)}</text></svg>`;
+  const a=ds[0],b=ds[ds.length-1];const msg=ds.length>1?`Comparing ${RM.dates[a]} with ${RM.dates[b]}: ${RM.area[b]-RM.area[a]>=0?'+':'−'}${Math.abs(RM.area[b]-RM.area[a]).toFixed(2)} km² of water. `:ds.length===1?`${RM.dates[a]}: ${RM.area[a].toFixed(2)} km² of water${a>0?`, ${RM.area[a]-RM.area[a-1]>=0?'+':'−'}${Math.abs(RM.area[a]-RM.area[a-1]).toFixed(2)} km² since ${RM.dates[a-1]}`:''}.`:'No Ruse date selected: the gradient shows how often each pixel was wet across all 26 dates.';
+  el.innerHTML=H3('site','Site · real Sentinel-2',`<button class="x" id="siteX" aria-label="Close site" title="Close site">×</button>`)+`<span class="big">${esc(site.name)}</span>
+  ${chart}<p style="margin:4px 0;font-size:13px">${msg}</p>
+  <div class="ctl"><button id="sRGB" aria-pressed="${site.showRGB}">True colour</button><button id="sMask" aria-pressed="${site.showMask}">Water</button><button id="sAll">All 26 dates</button></div>
+  <div class="lg" style="grid-template-columns:1fr 1fr;display:grid"><div><i class="dot" style="background:#40e6cc"></i>Water now</div><div><i class="dot" style="background:#9effed"></i>New water</div><div><i class="dot" style="background:#2a8f8a"></i>Dried</div><div><i class="dot" style="background:#1a5c5e"></i>Wet before</div></div>`;
+  $('siteX').onclick=()=>select(null);
+  $('sc').addEventListener('click',e=>{const c=e.target.closest('circle');if(!c)return;const ai=aiOf(+c.dataset.i);if(e.shiftKey||e.ctrlKey||e.metaKey){if(selA.has(ai)&&selA.size>1)selA.delete(ai);else selA.add(ai)}else selA=new Set([ai]);quick='';changeSel()});
+  $('sRGB').onclick=()=>{site.showRGB=!site.showRGB;drawSite()};$('sMask').onclick=()=>{site.showMask=!site.showMask;drawSite()};
+  $('sAll').onclick=()=>{selA=new Set(ruseAcq.map(a=>a.i));quick='';changeSel()};
+}
+function renderAl(){const L=[...selA].sort((a,b)=>b-a)[0];const ws=[];D.forEach((d,i)=>{if(d.case||!d.ds)return;const w=damWarn(i,L);if(w&&/level|area/i.test(w.type))ws.push([i,w])});ws.sort((a,b)=>b[1].mag-a[1].mag);
+  dal.fill(0);ws.forEach(([i])=>dal[i]=1);D.forEach((d,i)=>{if(d.case)dal[i]=1});dg.attributes.aA.needsUpdate=true;
+  $('al').innerHTML=H3('al','Alerts')+ws.map(([i,w])=>{const d=D[i],cs=d.ds.cities,dn=d.ds.dn;return `<div class="w"><b>${esc(d.n)}</b> · ${esc(w.type.toLowerCase())} ${esc(w.val)} (${esc((SENS[w.sensor||'S2']||SENS.S2).n)}, ${fmtDs(A[w.ai].t)}).
+    <div class="chain">${dn.length?`Downstream dams: ${dn.map(([j,k])=>`<b>${esc(D[j].n)}</b> ${k} km`).join(', ')}. `:''}${cs.length?`Towns on the ${esc(d.river)}: ${cs.slice(0,4).map(c=>`<b>${esc(c[0])}</b> ${c[4]} km`).join(', ')}${cs.length>4?` and ${cs.length-4} more`:''}.`:''}</div>
+    <div class="acts"><button data-sd="${i}">Show downstream</button><button data-od="${i}">Operator view</button></div></div>`}).join('')+
+  `<div class="w"><b>Danube at Ruse</b> · ${RM.area[n0()].toFixed(1)} km² of water on ${RM.dates[n0()]}, the lowest of the season <span class="real">REAL</span></div>
+  <div class="w"><b>Kakhovka, 2023</b> · breach, reservoir lost most of its water within weeks; Kherson and Oleshky flooded <span class="real">REAL</span><div class="acts"><button id="alK">Open the case</button></div></div>
+  <div class="note">Alerts without REAL are samples. Downstream towns follow the mapped river, about 7 km either side.</div>`;
+  $('al').querySelectorAll('[data-sd]').forEach(b=>b.onclick=()=>selectDam(+b.dataset.sd));$('al').querySelectorAll('[data-od]').forEach(b=>b.onclick=()=>setMode('op',+b.dataset.od));$('alK').onclick=selectKak}
+const n0=()=>RM.area.indexOf(Math.min(...RM.area));
+function renderLay(){const G0=tagusView?
+  [['Water',[['water','Water occurrence gradient'],['s2','Satellite case overlays']]],['Infrastructure',[['buildings','3D buildings']]]]:
+  [['Water',[['water','Water occurrence gradient'],['s2','Satellite site overlays'],['rivers','River network on select']]],['Infrastructure',[['dams',`Dams${euDams?` (${euDams.k.length.toLocaleString('en')} in Europe)`:''}`],['buildings','3D buildings (Ruse, Kakhovka towns)']]],['Analysis',[['changes','Detected changes'],['basins','River basins']]],['Context',[['cities','City names'],['clouds','Clouds at continental zoom']]]];
+  $('lay').innerHTML=G0.map(([h,L])=>`<h4>${h}</h4>`+L.map(([k,n])=>`<label><input type="checkbox" data-l="${k}" ${layers[k]?'checked':''}>${n}</label>`).join('')).join('');
+  $('lay').querySelectorAll('input').forEach(i=>i.onchange=()=>{layers[i.dataset.l]=i.checked?1:0;recolor();drawChanges();if(!tagusView&&i.dataset.l==='buildings')ensureBuildings()});
+  $('key').innerHTML=H3('key','Map key')+`<div class="lg" style="grid-template-columns:1fr 1fr"><div><svg width="16" height="16" viewBox="-8 -8 16 16"><circle r="5.5" fill="none" stroke="#c9ced6" stroke-width="1.3"/></svg>Tracked site</div><div><svg width="16" height="16" viewBox="-8 -8 16 16"><circle r="6.5" fill="#c9f56233"/><circle r="3.4" fill="#c9f562"/></svg>Water lost</div><div><svg width="16" height="16" viewBox="-8 -8 16 16"><circle r="6.5" fill="#ff8a6b33"/><circle r="3.4" fill="#ff8a6b"/></svg>Water gained</div><div><svg width="16" height="16" viewBox="-8 -8 16 16"><circle r="5.5" fill="none" stroke="#ffb454" stroke-width="2.2"/></svg>Alert</div><div><span class="clk">12</span>Dam count</div><div><i class="ramp" style="width:40px;display:inline-block"></i>Water, rare to always</div></div>`}
+
+// ---------- timeline
+const svg=$('tlsvg');let brush=null,hoverA=-1;
+const tlX=t=>{const w=svg.clientWidth;return 12+(t-day0)/(dayN-day0)*(w-24)};
+function drawTL(){const w=svg.clientWidth,h=svg.clientHeight,ly=h-24,cols=colOfA();let s='';if(!w)return;
+  for(let m=1;m<11;m++){const t=Date.UTC(2026,m,1),x=tlX(t);s+=`<line x1="${x}" x2="${x}" y1="${ly+7}" y2="${ly+12}" stroke="#ffffff55"/><text x="${x+3}" y="${h-1}" font-size="10.5" fill="#8d96a5" font-family="Space Mono, monospace">${new Date(t).toLocaleDateString('en-GB',{month:'short',timeZone:'UTC'})}</text>`}
+  const V=A.filter(a=>visA(a.i));
+  for(let i=1;i<V.length;i++){const ch=V[i].ev.length>0;s+=`<line x1="${tlX(V[i-1].t)}" x2="${tlX(V[i].t)}" y1="${ly}" y2="${ly}" stroke="${ch?'#b7dc5a':'#d9dde3'}" stroke-width="${ch?4:1.2}" stroke-linecap="round"/>`}
+  V.forEach(a=>{const x=tlX(a.t);a.s.filter(k=>sensOn[k]).forEach((k,j)=>{s+=`<rect x="${x-1}" y="${ly-8-j*4}" width="2" height="3" fill="${SENS[k].c}"/>`});if(a.ruse!==undefined)s+=`<circle cx="${x}" cy="${ly+6}" r="2" fill="#33d6c2"/>`});
+  if(brush){const a=Math.min(brush[0],brush[1]),b=Math.max(brush[0],brush[1]);s+=`<rect x="${a}" y="2" width="${b-a}" height="${ly+4}" fill="#ffffff14" stroke="#ffffff55"/>`}
+  [...selA].forEach(ai=>{const x=tlX(A[ai].t);s+=`<line x1="${x}" x2="${x}" y1="2" y2="${ly}" stroke="${cols[ai]}" stroke-opacity=".75"/><circle cx="${x}" cy="${ly}" r="4.5" fill="${cols[ai]}" stroke="#000"/>`});
+  if(hoverA>=0)s+=`<circle cx="${tlX(A[hoverA].t)}" cy="${ly}" r="6.5" fill="none" stroke="#fff"/>`;
+  svg.innerHTML=s;
+  const arr=[...selA].sort((a,b)=>a-b),n=arr.reduce((t,ai)=>t+A[ai].ev.length,0);
+  $('tlread').innerHTML=arr.length===1?`<b>${fmtD(A[arr[0]].t)}</b> · ${A[arr[0]].s.map(x=>SENS[x].n).join(', ')} · ${n} changes`:`<b>${arr.length} images</b> · ${fmtDs(A[arr[0]].t)} to ${fmtD(A[arr[arr.length-1]].t)} · ${n} changes`;
+  $('quick').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.q===quick))}
+const nearestA=x=>{let b=-1,bd=1e9;A.forEach((a,i)=>{if(!visA(i))return;const d=Math.abs(tlX(a.t)-x);if(d<bd){bd=d;b=i}});return b};
+svg.addEventListener('pointerdown',e=>{brush=[e.offsetX,e.offsetX];svg.setPointerCapture(e.pointerId)});
+svg.addEventListener('pointermove',e=>{const x=e.offsetX;if(brush&&e.buttons){brush[1]=x;drawTL();return}
+  hoverA=nearestA(x);if(hoverA<0)return;const a=A[hoverA];tip.innerHTML=`<b>${fmtD(a.t)}</b> · ${a.s.join(' + ')}${a.ruse!==undefined?' · real Ruse image':''} · ${a.ev.length?`<span style="color:#c9f562">${a.ev.length} changes</span>`:'no change'}`;tip.style.display='block';const r=svg.getBoundingClientRect(),ar=app.getBoundingClientRect();tip.style.left=Math.min(r.left-ar.left+x+10,ar.width-300)+'px';tip.style.top=(r.top-ar.top-34)+'px';drawTL()});
+svg.addEventListener('pointerleave',()=>{hoverA=-1;tip.style.display='none';drawTL()});
+svg.addEventListener('pointerup',e=>{if(!brush)return;const [a,b]=[Math.min(...brush),Math.max(...brush)];
+  if(b-a>5){const s=A.filter(x=>visA(x.i)&&tlX(x.t)>=a&&tlX(x.t)<=b).map(x=>x.i);if(s.length)selA=new Set(s)}
+  else{const i=nearestA(a);if(i>=0){if(e.shiftKey||e.ctrlKey||e.metaKey){if(selA.has(i)&&selA.size>1)selA.delete(i);else selA.add(i)}else selA=new Set([i])}}
+  brush=null;quick='';changeSel()});
+$('quick').innerHTML=[['latest','Latest'],['day','24 h'],['week','7 days'],['month','30 days']].map(([k,n])=>`<button data-q="${k}" aria-pressed="false">${n}</button>`).join('');
+$('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;quick=b.dataset.q;const days={latest:0,day:1,week:7,month:30}[quick];
+  const vis=A.filter(a=>visA(a.i));selA=new Set(quick==='latest'?[vis[vis.length-1].i]:vis.filter(a=>a.t>=dayN-days*DAY).map(a=>a.i));changeSel()});
+$('sens').innerHTML=Object.entries(SENS).map(([k,v])=>`<label><input type="checkbox" data-s="${k}" checked><i class="dot" style="background:${v.c}"></i>${v.n}</label>`).join('')+`<div class="note">Filters the timeline and the changes. Ticks above the timeline show which sensor passed.</div>`;
+$('lmT').onclick=()=>{const o=$('lmenu').classList.toggle('open');$('lmT').setAttribute('aria-expanded',o)};
+$('smT').onclick=()=>{const o=$('smenu').classList.toggle('open');$('smT').setAttribute('aria-expanded',o)};
+$('sens').addEventListener('change',e=>{const b=e.target.closest('input');if(!b)return;const k=b.dataset.s;sensOn[k]=b.checked?1:0;if(!Object.values(sensOn).some(Boolean)){sensOn[k]=1;b.checked=true}selA=new Set([...selA].filter(visA));if(!selA.size){const v=A.filter(a=>visA(a.i));selA=new Set([v[v.length-1].i])}changeSel()});
+function changeSel(){drawTL();drawChanges();renderSum();renderDet();drawSite();renderAl();renderOpKeepMsg()}
+
+// ---------- search
+const idx=[{k:'kak',n:'Kakhovka dam breach 2023',s:'Case · real Sentinel-1 radar'},{k:'kak',n:'Kherson',s:'Kakhovka case'},{k:'site',n:site.name,s:'Site · 26 real Sentinel-2 images'},{k:'site',n:'Ruse',s:'Site'},{k:'site',n:'Giurgiu',s:'Site'},...D.map((d,i)=>({k:'dam',i,n:d.n,s:`Dam · ${d.river}, ${d.cc}`})),...[...new Map(rv.filter(r=>r.n).map(r=>[r.n,r])).values()].map(r=>({k:'river',sys:r.c,n:r.n,s:'River'})),...G.basins.map((b,i)=>({k:'basin',i,n:b.n+' basin',s:'Basin'}))];
+let qHits=[],qAct=0;
+$('q').addEventListener('input',()=>{const q=$('q').value.trim().toLowerCase();qHits=q?idx.filter(x=>x.n.toLowerCase().includes(q)).slice(0,12):[];qAct=0;drawQ()});
+const drawQ=()=>{$('qres').innerHTML=qHits.map((x,k)=>`<li><button data-k="${k}" class="${k===qAct?'act':''}"><span>${esc(x.n)}</span><small>${esc(x.s)}</small></button></li>`).join('');$('qres').classList.toggle('open',qHits.length>0)};
+
+idx.unshift({k:'tagus',n:'Tagus–Tejo',s:'Case · February 2026 flood'});
+function choose(x){
+  if(!x)return;
+  $('qres').classList.remove('open');$('q').value=x.n;
+  if(x.k==='tagus'){
+    if(tagusView)window.dispatchEvent(new Event('tagus-fit-case'));else $('bTagus').click();
+    return;
+  }
+  if(tagusView)window.dispatchEvent(new Event('tagus-exit-request'));
+  if(x.k==='dam')selectDam(x.i);else if(x.k==='river')selectSys(x.sys,x.n);else if(x.k==='site')selectSite();else if(x.k==='kak')selectKak();else select({type:'basin',basin:x.i});
+}
+$('qres').addEventListener('click',e=>{const b=e.target.closest('button');if(b)choose(qHits[+b.dataset.k])});
+$('q').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){qAct=Math.min(qHits.length-1,qAct+1);drawQ();e.preventDefault()}else if(e.key==='ArrowUp'){qAct=Math.max(0,qAct-1);drawQ();e.preventDefault()}else if(e.key==='Enter'&&qHits[qAct])choose(qHits[qAct]);else if(e.key==='Escape')$('qres').classList.remove('open')});
+
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();lineMats.forEach(m=>m.resolution.set(w,h));drawTL()}
+const ro=new ResizeObserver(resize);ro.observe(stage);ro.observe(svg);
+renderSrc();renderRep();renderAl();renderLay();renderOp();renderSum();recolor();labelHTML();drawChanges();applyBoards();
+// Tagus uses the same terrain and building renderers as the detailed European sites.
+let tagusFrameId=null,tagusFrameData=null,tagusToken=0,tagusFocusRequest=0,tagusTerrainLoad=null;
+const tagusBuildings=new Map();
+const tagusBuildingLoads=new Map();
+function applyTagusLayers() {
+  if (!tagusView) return;
+  tagusBuildings.forEach(mesh=>{mesh.visible=!!layers.buildings});
+  if (tagusView.imageLayer) tagusView.imageLayer.visible=!!layers.s2;
+}
+function showTagusTerrain(visible) {
+  const enabled=visible&&tagusTerrainReady;
+  for (const [key] of TAGUS_TERRAIN) {
+    if (patches[key]) patches[key].mesh.visible=enabled;
+  }
+  if (!enabled) {
+    mainHoles[2].set(1e9,1e9,-1e9,-1e9);
+    return;
+  }
+  const corridor=patches.tagus;
+  mainHoles[2].copy(holeOf(...corridor.b,.01));
+  for (const [slot,key] of ['tagusAbrantes','tagusSantarem'].entries()) {
+    if (patches[key]) corridor.holes[slot].copy(holeOf(...patches[key].b,.01));
+  }
+}
+function ensureTagusTerrain() {
+  if (!tagusTerrainLoad) {
+    tagusTerrainLoad=Promise.all(TAGUS_TERRAIN.map(([key,dir])=>
+      loadPatch(key,'data/tagus/'+dir,{offset:-2}).then(mesh=>{mesh.visible=false}).catch(()=>{})))
+      .then(()=>{
+        tagusTerrainReady=!!patches.tagus;
+        showTagusTerrain(!!tagusView);
+        if (tagusView&&tagusTerrainReady) {
+          tagusFrameId=null;
+          window.tagusMap.showFrame(tagusFrameData);
+          window.dispatchEvent(new Event('tagus-terrain-ready'));
+        }
+        return tagusTerrainReady;
+      });
+  }
+  return tagusTerrainLoad;
+}
+function ensureTagusBuildings(place) {
+  if (tagusBuildings.has(place.id)) return Promise.resolve(tagusBuildings.get(place.id));
+  if (!tagusBuildingLoads.has(place.id)) {
+    const loading=Promise.all([ensureTagusTerrain(),fetch(place.buildingPath).then(response=>{
+      if (!response.ok) throw new Error('Buildings request returned HTTP '+response.status+'.');
+      return response.json();
+    })]).then(([hasTerrain,data])=>{
+      if (data.n?.length!==place.buildingCount||data.h?.length!==place.buildingCount) throw new Error('Invalid building geometry.');
+      const mesh=blockMesh(data,(u,v)=>hAny(u,v,hasTerrain?TAGUS_HEIGHT_PATCHES:BASE_HEIGHT_PATCHES));
+      mesh.name='Tagus buildings · '+place.name;
+      mesh.visible=!!tagusView&&!!layers.buildings;
+      tagusBuildings.set(place.id,mesh);
+      return mesh;
+    }).finally(()=>tagusBuildingLoads.delete(place.id));
+    tagusBuildingLoads.set(place.id,loading);
+  }
+  return tagusBuildingLoads.get(place.id);
+}
+function removeTagusFrame() {
+  tagusToken++;
+  const layer=tagusView?.imageLayer;
+  if (!layer) return;
+  world.remove(layer);
+  layer.geometry.dispose();
+  layer.material.map.dispose();
+  layer.material.dispose();
+  tagusView.imageLayer=null;
+}
+function tagusViewport() {
+  const map=stage.getBoundingClientRect();
+  if (matchMedia('(max-width: 1000px)').matches) return {left:0,top:0,right:map.width,bottom:map.height};
+  const leftVisible=[...$('tagus-left').children].some(board=>board.getClientRects().length);
+  const rightVisible=!!$('tagus').getClientRects().length;
+  return {
+    left:leftVisible?$('colL').getBoundingClientRect().right-map.left:0,
+    right:rightVisible?$('colR').getBoundingClientRect().left-map.left:map.width,
+    top:document.querySelector('.bar').getBoundingClientRect().bottom-map.top,
+    bottom:$('tl').getClientRects().length?$('tl').getBoundingClientRect().top-map.top:map.height,
+  };
+}
+function fitTagusExtent(positions,local=false) {
+  const width=stage.clientWidth;
+  const height=stage.clientHeight;
+  if (!positions.length || !width || !height) return;
+
+  const coords=positions.map(([lon,lat])=>uvOf(lon,lat));
+  const [west,north,east,south]=bboxOf(coords);
+  const midU=(west+east)/2,midV=(north+south)/2;
+  const verticalScale=local?2.4/41.6:world.scale.y;
+  const target=new THREE.Vector3(X(midU),Math.max(hAny(midU,midV),0)*EX*verticalScale,Z(midV));
+  const direction=dirOf().normalize();
+  const right=new THREE.Vector3().crossVectors(cam.up,direction).normalize();
+  const up=new THREE.Vector3().crossVectors(direction,right);
+  const halfFov=Math.tan(cam.fov*Math.PI/360);
+  const viewport=tagusViewport();
+  const clearWidth=viewport.right-viewport.left,clearHeight=viewport.bottom-viewport.top;
+  const marginX=Math.min(76,clearWidth*.13);
+  const marginY=Math.min(88,clearHeight*(local?.12:.22));
+  const fitX=halfFov*(clearWidth-2*marginX)/height;
+  const fitY=halfFov*(clearHeight-2*marginY)/height;
+
+  // Pad the projected footprint for labels and fit it to the map stage in either tilt.
+  const footprint=coords.concat([[west,north],[west,south],[east,north],[east,south]]);
+  let distance=ctl.minDistance;
+  for (const [u,v] of footprint) {
+    const offset=new THREE.Vector3(X(u)-target.x,0,Z(v)-target.z);
+    const ground=Math.max(0,hAny(u,v))*EX*verticalScale;
+    for (const y of [local?ground:0,ground+.35*verticalScale]) {
+      offset.y=y-target.y;
+      const depth=offset.dot(direction);
+      distance=Math.max(distance,depth+Math.abs(offset.dot(right))/fitX,depth+Math.abs(offset.dot(up))/fitY);
+    }
+  }
+  distance+=.25;
+  const screenScale=2*halfFov*distance/height;
+  target.addScaledVector(right,(width/2-(viewport.left+viewport.right)/2)*screenScale);
+  target.addScaledVector(up,((viewport.top+viewport.bottom)/2-height/2)*screenScale);
+  flyTo(target,target.clone().addScaledVector(direction,distance),730);
+}
+function fitTagus(assets) {
+  tagusFocusRequest++;
+  fitTagusExtent(assets.map(asset=>[asset.lon,asset.lat]));
+}
+function fitTagusTown(place) {
+  const [lon,lat]=place.center;
+  const [west,south,east,north]=place.bounds;
+  const dx=Math.min(.013,lon-west,east-lon),dy=Math.min(.010,lat-south,north-lat);
+  fitTagusExtent([[lon-dx,lat-dy],[lon+dx,lat+dy]],true);
+}
+window.tagusMap = {
+  enter(assets,settlements=[]) {
+    if (!tagusView) {
+      tagusView={layers,sel,is2d,target:ctl.target.clone(),camera:cam.position.clone(),imageLayer:null};
+      layers={...layers,water:1,s2:1,rivers:1,basins:0,dams:0,changes:0,cities:0,buildings:1};
+      const river=rv.find(r=>/\b(Tajo|Tejo|Tagus)\b/i.test(r.n||''));
+      if (river) select({type:'river',sys:river.c,name:river.n,basin:basinOfSys[river.c]},false);
+      drawChanges();
+      setDim(false);
+      renderLay();
+      showTagusTerrain(true);
+      ensureTagusTerrain();
+      const overviewPlace=settlements.find(place=>place.id==='abrantes');
+      if (overviewPlace) ensureTagusBuildings(overviewPlace).catch(()=>{});
+    }
+    fitTagus(assets);
+  },
+  fit:fitTagus,
+  viewport:tagusViewport,
+  async focusSettlement(place) {
+    const session=tagusView;
+    if (!session) return null;
+    const request=++tagusFocusRequest;
+    setDim(false);
+    layers.buildings=1;
+    applyTagusLayers();
+    renderLay();
+    fitTagusTown(place);
+    await ensureTagusBuildings(place);
+    if (tagusView!==session||request!==tagusFocusRequest) return null;
+    fitTagusTown(place);
+    return {buildingCount:place.buildingCount,terrain:tagusTerrainReady};
+  },
+  fitFrame([west,south,east,north]) {
+    tagusFocusRequest++;
+    fitTagusExtent([[west,south],[east,north]]);
+  },
+  project(lon,lat) {
+    const [u,v]=uvOf(lon,lat);
+    return toScreen(X(u),Math.max(hAny(u,v),0)*EX+.35,Z(v));
+  },
+  showFrame(frame) {
+    if ((frame?.id??null)===tagusFrameId) {
+      if (frame?.canvas && tagusView?.imageLayer) tagusView.imageLayer.material.map.needsUpdate=true;
+      return;
+    }
+    tagusFrameId=frame?.id??null;
+    tagusFrameData=frame;
+    removeTagusFrame();
+    if (!frame || !tagusView) return;
+    if (frame.canvas) {
+      const [mesh]=drape(frame.bounds,frame.canvas);
+      tagusView.imageLayer=mesh;
+      mesh.material.opacity=.86;
+      mesh.visible=!!layers.s2;
+      return;
+    }
+    const key=tagusToken;
+    loadImg(frame.image).then(image=>{
+      if (!tagusView || key!==tagusToken) return;
+      const canvas=document.createElement('canvas');
+      canvas.width=image.naturalWidth;
+      canvas.height=image.naturalHeight;
+      const context=canvas.getContext('2d');
+      context.drawImage(image,0,0);
+      const pixels=context.getImageData(0,0,canvas.width,canvas.height);
+      // The archive palette defines the flood class as RGB (18, 162, 248).
+      for (let i=0;i<pixels.data.length;i+=4) {
+        const wet=pixels.data[i]===18&&pixels.data[i+1]===162&&pixels.data[i+2]===248;
+        pixels.data[i+3]=wet?220:0;
+      }
+      context.putImageData(pixels,0,0);
+      [tagusView.imageLayer]=drape(frame.bounds,canvas);
+      tagusView.imageLayer.visible=!!layers.s2;
+    }).catch(()=>{});
+  },
+  leave() {
+    if (!tagusView) return;
+    const saved=tagusView;
+    removeTagusFrame();
+    tagusView=null;
+    tagusFrameId=null;
+    tagusFrameData=null;
+    showTagusTerrain(false);
+    tagusBuildings.forEach(mesh=>{mesh.visible=false});
+    layers=saved.layers;
+    select(saved.sel,false);
+    drawChanges();
+    renderLay();
+    setDim(saved.is2d);
+    flyTo(saved.target,saved.camera);
+  }
+};
+$('load').remove();window.__damReady=1;
+window.dispatchEvent(new Event('tagus-map-ready'));
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;const clock=new THREE.Clock();
+const sstep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+(function loop(){const t=clock.getElapsedTime();cm.uniforms.t.value=still?0:t;
+  if(fly){const k=Math.min(1,(performance.now()-fly.s)/(still?1:fly.duration)),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;ctl.target.lerpVectors(fly.t0,fly.t1,e);cam.position.lerpVectors(fly.p0,fly.p1,e);if(k>=1)fly=null}
+  ctl.update();const dist=cam.position.distanceTo(ctl.target);
+  // vertical exaggeration: ~40x over Europe, easing to ~2x at city scale, flat in the 2D map
+  const exag=is2d?.02:2.4+40*sstep(4,500,dist);world.scale.y+=(exag/41.6-world.scale.y)*.15;
+  TU.uFlat.value+=((is2d?1:0)-TU.uFlat.value)*.15;
+  CLU.op.value=layers.clouds?sstep(.85*SZ,1.15*SZ,dist):0;
+  if(clouds)clouds.visible=CLU.op.value>.01;
+  if(euPts){const zs=1-sstep(40,160,dist);euPts.material.uniforms.zs.value=zs;euPts.visible=!!layers.dams&&dist<170;euLines.visible=!!layers.dams&&dist<45}
+  cam.near=Math.max(.004,dist*.01);cam.far=dist*12+800;cam.updateProjectionMatrix();TU.fogN.value=dist*1.4;TU.fogF.value=dist*3.2+200;
+  if(!site.loaded&&Math.hypot(ctl.target.x-X(site.u),ctl.target.z-Z(site.v))<40&&dist<80)loadSite();
+  renderer.render(scene,cam);placeLabels();requestAnimationFrame(loop)})();
+}
+}
+</script>
+<script type="module" src="tagus-app.mjs?v=native-shell-2"></script>
+</body>
+</html>
