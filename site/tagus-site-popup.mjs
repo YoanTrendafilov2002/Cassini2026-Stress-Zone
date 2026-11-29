@@ -123,7 +123,7 @@ function eventActionBody(snapshot) {
 export function createTagusSitePopup(layer, toolbar, getViewport) {
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('./tagus-site-popup.css?v=native-shell-2', import.meta.url);
+  styles.href = new URL('./tagus-site-popup.css?v=case-boards-1', import.meta.url);
   document.head.append(styles);
 
   const popup = document.createElement('section');

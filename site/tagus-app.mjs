@@ -2,13 +2,13 @@ import { formatTime } from './tagus-archive.mjs';
 import { numeric } from './tagus-charts.mjs';
 import { loadTagusDetail } from './tagus-detail.mjs';
 import { loadTagusRiverRoute, projectRiverTracks, riverMarkerTransform } from './tagus-river-route.mjs';
-import { createTagusSitePopup } from './tagus-site-popup.mjs?v=native-shell-2';
-import { loadTagusArchive, mountTagus } from './tagus-view.mjs?v=native-shell-2';
+import { createTagusSitePopup } from './tagus-site-popup.mjs?v=case-boards-1';
+import { loadTagusArchive, mountTagus } from './tagus-view.mjs?v=case-boards-1';
 import { mountTagusNativeTimeline } from './tagus-native-timeline.mjs?v=native-shell-2';
 
 const mapStyles = document.createElement('link');
 mapStyles.rel = 'stylesheet';
-mapStyles.href = new URL('./tagus-map.css?v=native-shell-2', import.meta.url);
+mapStyles.href = new URL('./tagus-map.css?v=case-boards-1', import.meta.url);
 document.head.append(mapStyles);
 
 const app = document.querySelector('#app');
@@ -65,8 +65,8 @@ const nativeLink = (view, product, label) =>
 function showNativeBoards() {
   leftBoards.innerHTML = `<section class="card src" id="tagus-sources">
     <h3><span>Data</span><button class="x" type="button" data-hide="tagus-sources" aria-label="Hide data sources">–</button></h3>
-    <div class="srcm"><div class="sl">Copernicus <b>Sentinel-1</b> radar · <b>Sentinel-2</b> optical</div>
-    <div class="sl">CHT and APA station archives</div><div class="pass">
+    <div class="srcm"><div class="sl">Copernicus <b>Sentinel-1</b> radar</div>
+    <div class="note">Sentinel-2 catalogue · ICEYE flood extent · CHT and APA station archives</div><div class="pass">
     <div><span>Flood replay</span><b>1–8 Feb 2026</b><em>Gauge, release and event records</em></div>
     <div><span>Radar story</span><b>38 scenes</b><em>November 2025–March 2026</em></div></div></div>
     <div class="seg">${nativeLink('story', '', 'Radar story')}${nativeLink('flows', '', 'Station flows')}</div></section>

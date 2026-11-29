@@ -68,8 +68,8 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 #colR{right:16px;top:70px;width:340px;bottom:150px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;backdrop-filter:blur(10px);flex:none}
 .card h3{margin:0 0 8px;font:700 11px var(--mono);color:var(--mute);text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;gap:4px}
-.card h3 .x{border:0;background:none;color:var(--mute);min-width:30px;min-height:28px;border-radius:6px;font:16px Inter;padding:0}
-.card h3 .x:hover{background:#ffffff12;color:var(--ink)}
+.card .x{border:0;background:none;color:var(--mute);min-width:30px;min-height:28px;border-radius:6px;font:16px Inter;padding:0}
+.card .x:hover{background:#ffffff12;color:var(--ink)}
 .card h3 .x:first-of-type{margin-left:auto}
 .note{font-size:11.5px;color:var(--mute)}
 .src dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:12px}
@@ -157,7 +157,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
   .hint{display:none}
 }
 </style>
-<link rel="stylesheet" href="tagus.css?v=native-shell-2">
+<link rel="stylesheet" href="tagus.css?v=case-boards-1">
 </head>
 <body>
 <div id="app">
@@ -492,6 +492,11 @@ const KL=KM.layers,kakDates=[...new Set(KL.flatMap(l=>l.scenes.map(x=>x.d)))].so
 const [k0,k1]=[uvOf(KM.ext[0],KM.ext[3]),uvOf(KM.ext[2],KM.ext[1])];
 const kak={name:'Kakhovka dam breach, 6 June 2023',box:[k0[0],k0[1],k1[0],k1[1]],u:(k0[0]+k1[0])/2,v:(k0[1]+k1[1])/2,di:kakDates.findIndex(d=>d>='2023-06-09'),loaded:false,cv:[],tex:[],masks:{},nb:0,play:null};
 const kakScene=(l,d)=>{let r=0;l.scenes.forEach((x,i)=>{if(x.d<=d)r=i});return r};
+function kakEvidence() {
+  const cursor = kakDates[kak.di];
+  const [reservoir, downstream] = KL.map(layer => layer.scenes[kakScene(layer, cursor)]);
+  return { cursor, reservoir, downstream };
+}
 function drape(geo,cv){const [L0,B0,L1,T1]=geo,g=new THREE.PlaneGeometry(1,1,120,80),p=g.attributes.position,uvA=g.attributes.uv;
   for(let i=0;i<p.count;i++){const lon=L0+uvA.getX(i)*(L1-L0),lat=B0+uvA.getY(i)*(T1-B0),[u,v]=uvOf(lon,lat);p.setXYZ(i,X(u),Math.max(hAny(u,v),0)*EX+.03,Z(v))}
   g.computeBoundingSphere();const t=new THREE.CanvasTexture(cv);t.anisotropy=TEX.anisotropy;const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));m.renderOrder=3;world.add(m);return[m,t]}
@@ -500,14 +505,23 @@ function loadKak(){if(kak.loaded)return;kak.loaded=true;
   drawKak();['kherson','novakakhovka','nikopol','enerhodar','zaporizhzhia'].reduce((pr,c)=>pr.then(()=>layers.buildings?fetch(`data/kak/bld_${c}.json`).then(r=>r.json()).then(B=>{bldMeshes.push(blockMesh(B));kak.nb+=B.n.length;recolor();if(sel&&sel.type==='kak')renderSite()}):null),Promise.resolve())}
 const kakMask=(li,d)=>{const k=li+'_'+d;if(kak.masks[k])return Promise.resolve(kak.masks[k]);return loadImg(`data/kak/${li}_${d}.png`).then(im=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);return kak.masks[k]=x.getImageData(0,0,im.width,im.height).data})};
 let kakTok=0;
-function drawKak(){if(!kak.loaded)return;const d=kakDates[kak.di],tok=++kakTok;
-  Promise.all(KL.map((l,li)=>kakMask(li,l.scenes[kakScene(l,d)].d))).then(ms=>{if(tok!==kakTok)return;ms.forEach((m,li)=>{const c=kak.cv[li],x=c.getContext('2d'),w=c.width,h=c.height,img=x.createImageData(w,h),o=img.data;
+function drawKak(){if(!kak.loaded)return;const {reservoir,downstream}=kakEvidence(),tok=++kakTok;
+  Promise.all([reservoir,downstream].map((scene,li)=>kakMask(li,scene.d))).then(ms=>{if(tok!==kakTok)return;ms.forEach((m,li)=>{const c=kak.cv[li],x=c.getContext('2d'),w=c.width,h=c.height,img=x.createImageData(w,h),o=img.data;
     for(let k=0;k<w*h;k++){const j=k*4;let r=0,g=0,b=0,a=0;if(m[j]>127){r=64;g=230;b=204;a=.8*255}if(m[j+2]>200){r=255;g=138;b=107;a=255}else if(m[j+2]>100){r=201;g=245;b=98;a=255}o[j]=r;o[j+1]=g;o[j+2]=b;o[j+3]=a}
     x.putImageData(img,0,0);kak.tex[li].needsUpdate=true})})}
 function selectKak(){loadKak();if(hiddenB.has('site')){hiddenB.delete('site');applyBoards()}select({type:'kak',dam:kakIdx,sys:D[kakIdx].sys,basin:basinOfSys[D[kakIdx].sys]})}
+function setKakDate(index) {
+  kak.di = Math.max(0, Math.min(kakDates.length - 1, index));
+  drawKak();
+  if (sel?.type !== 'kak') return;
+  renderSite();
+  renderSrc();
+  renderSum();
+}
 function renderKak(el){const n=kakDates.length,W=320,H=120,t0=Date.parse(kakDates[0]),t1=Date.parse(kakDates[n-1]),px=d=>10+(Date.parse(d)-t0)/(t1-t0)*(W-20);
-  const r=KL[0].scenes,dn=KL[1].scenes,mr=Math.max(...r.map(x=>x.km2)),md=Math.max(...dn.map(x=>x.neu)),yr=v=>H-18-v/mr*(H-34),yd=v=>H-18-v/md*(H-34);const cd=kakDates[kak.di];
-  const ri=kakScene(KL[0],cd),di=kakScene(KL[1],cd),R0=r[ri],D0=dn[di];const ref=r.filter(x=>x.d<KEV).slice(-1)[0];
+  const r=KL[0].scenes,dn=KL[1].scenes,mr=Math.max(...r.map(x=>x.km2)),md=Math.max(...dn.map(x=>x.neu)),yr=v=>H-18-v/mr*(H-34),yd=v=>H-18-v/md*(H-34);
+  const { cursor: cd, reservoir: R0 } = kakEvidence();
+  const ref=r.filter(x=>x.d<KEV).slice(-1)[0];
   const days=Math.round((Date.parse(cd)-Date.parse(KEV))/864e5);
   const chart=`<svg id="kc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kakhovka reservoir water and downstream flooding over time">
    <line x1="${px(KEV)}" x2="${px(KEV)}" y1="4" y2="${H-16}" stroke="#ffb454" stroke-dasharray="3 3"/><text x="${px(KEV)+3}" y="12" font-size="9.5" fill="#ffb454">breach 6 Jun</text>
@@ -517,15 +531,16 @@ function renderKak(el){const n=kakDates.length,W=320,H=120,t0=Date.parse(kakDate
    ${kakDates.map((d,i)=>`<circle data-k="${i}" cx="${px(d)}" cy="${H-10}" r="${i===kak.di?4.5:2.6}" fill="${i===kak.di?'#d6ff5c':'#e9eef6'}"/>`).join('')}
    <text x="10" y="${H-0.5}" font-size="9.5" fill="#8d96a5">${kakDates[0]} to ${kakDates[n-1]}</text></svg>`;
   el.innerHTML=H3('site','Case · real Sentinel-1 radar',`<button class="x" id="siteX" aria-label="Close case" title="Close case">×</button>`)+`<span class="big">${esc(kak.name)}</span>
-  <div class="note">${n} radar dates from your case study · reservoir ${Math.round(ref.km2)} km² before the breach${kak.nb?' · '+kak.nb.toLocaleString('en')+' housing blocks':''}</div>
+  <div class="note">${n} archived radar dates${kak.nb?' · '+kak.nb.toLocaleString('en')+' mapped buildings':''}</div>
   ${chart}<div class="lg" style="grid-template-columns:1fr 1fr;display:grid"><div><i class="dot" style="background:#33d6c2"></i>Reservoir water, km²</div><div><i class="dot" style="background:#ff8a6b"></i>Newly flooded</div></div>
-  <p style="margin:6px 0;font-size:13px"><b>${cd}</b> · ${days<0?-days+' days before':days===0?'day of':days+' days after'} the breach. Reservoir ${Math.round(R0.km2)} km² (${Math.round(100*R0.km2/ref.km2)}% of before), ${Math.round(R0.lost)} km² gone. Downstream ${Math.round(D0.neu)} km² newly flooded.</p>
+  <p style="margin:6px 0;font-size:13px"><b>${fmtD(cd)}</b> · ${days<0?-days+' days before':days===0?'day of':days+' days after'} the breach.</p>
+  <div class="note">Reservoir on ${fmtDs(R0.d)} · ${Math.round(R0.km2)} km², ${Math.round(100*R0.km2/ref.km2)}% of its area on ${fmtDs(ref.d)}.</div>
   <div class="ctl"><button id="kPlay">${kak.play?'Pause':'Play'}</button><button id="kPrev" aria-label="Previous date">‹</button><button id="kNext" aria-label="Next date">›</button><button data-v="res">Reservoir</button><button data-v="down">Downstream</button><button data-v="all">Whole system</button></div>
   <div class="lg" style="grid-template-columns:1fr 1fr 1fr;display:grid"><div><i class="dot" style="background:#40e6cc"></i>Water</div><div><i class="dot" style="background:#c9f562"></i>Dried</div><div><i class="dot" style="background:#ff8a6b"></i>Newly wet</div></div>`;
   $('siteX').onclick=()=>select(null);
-  $('kc').addEventListener('click',e=>{const c=e.target.closest('circle');let k;if(c)k=+c.dataset.k;else{const r=$('kc').getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W;let bd=1e9;kakDates.forEach((d,i)=>{const q=Math.abs(px(d)-x);if(q<bd){bd=q;k=i}})}kak.di=k;drawKak();renderSite()});
-  $('kPrev').onclick=()=>{kak.di=Math.max(0,kak.di-1);drawKak();renderSite()};$('kNext').onclick=()=>{kak.di=Math.min(n-1,kak.di+1);drawKak();renderSite()};
-  $('kPlay').onclick=()=>{if(kak.play){clearInterval(kak.play);kak.play=null;renderSite();return}if(kak.di>=n-1)kak.di=0;kak.play=setInterval(()=>{kak.di++;if(kak.di>=n-1){clearInterval(kak.play);kak.play=null}drawKak();renderSite()},800);renderSite()};
+  $('kc').addEventListener('click',e=>{const c=e.target.closest('circle');let k;if(c)k=+c.dataset.k;else{const r=$('kc').getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W;let bd=1e9;kakDates.forEach((d,i)=>{const q=Math.abs(px(d)-x);if(q<bd){bd=q;k=i}})}setKakDate(k)});
+  $('kPrev').onclick=()=>setKakDate(kak.di-1);$('kNext').onclick=()=>setKakDate(kak.di+1);
+  $('kPlay').onclick=()=>{if(kak.play){clearInterval(kak.play);kak.play=null;renderSite();return}kak.play=setInterval(()=>{const next=kak.di+1;if(next>=n-1){clearInterval(kak.play);kak.play=null}setKakDate(next)},800);if(kak.di>=n-1)setKakDate(0);else renderSite()};
   el.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const g=b.dataset.v==='res'?KL[0].geo:b.dataset.v==='down'?KL[1].geo:KM.ext;const [a,c]=[uvOf(g[0],g[3]),uvOf(g[2],g[1])];flyBox([a[0],a[1],c[0],c[1]],1.1)})}
 
 // ---------- dam operator view
@@ -649,7 +664,7 @@ function recolor(){const hi=[.86,1,.97],base=[.2,.84,.76];const selSys=(sel&&sel
 function systemInfo(sys){const rs=rv.filter(r=>r.c===sys);const names=[...new Set(rs.filter(r=>r.n).sort((a,b)=>a.r-b.r).map(r=>r.n))];let km=0;rs.forEach(r=>{for(let k=0;k<r.p.length-2;k+=2){const [a,b]=ll(r.p[k],r.p[k+1]),[c,d]=ll(r.p[k+2],r.p[k+3]);km+=Math.hypot((c-a)*111,(d-b)*111*Math.cos(a*Math.PI/180))}});
   return{names,km,lakes:lakeSys.filter(s=>s===sys).length,dams:D.filter(d=>d.sys===sys)}}
 const bboxOf=list=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;list.forEach(([u,v])=>{a=Math.min(a,u);b=Math.min(b,v);c=Math.max(c,u);d=Math.max(d,v)});return[a,b,c,d]};
-function select(s,fly=true){sel=s;if(s?.dam!==undefined&&mode==='op'&&opDam!==s.dam){opDam=s.dam;resetOperatorRecipients()}drawDown(s&&s.dam!==undefined?s.dam:-1);recolor();renderDet();renderSum();renderSite();renderOp();labelHTML();if(s&&fly){let pts=[];
+function select(s,fly=true){const wasKak=sel?.type==='kak';sel=s;if(wasKak&&s?.type!=='kak'&&kak.play){clearInterval(kak.play);kak.play=null}if(s?.dam!==undefined&&mode==='op'&&opDam!==s.dam){opDam=s.dam;resetOperatorRecipients()}drawDown(s&&s.dam!==undefined?s.dam:-1);recolor();renderDet();renderSrc();renderSum();renderSite();renderOp();labelHTML();if(wasKak!==(s?.type==='kak'))drawTL();if(s&&fly){let pts=[];
   if(s.type==='kak'){pts=[uvOf(32.35,47.0),uvOf(34.1,46.5)]}
   else if(s.type==='dam'){const d=D[s.dam];pts=[[d.u-.03,d.v-.03],[d.u+.03,d.v+.03]];if(d.ds){const p=d.ds.p,lim=d.ds.cum.findIndex(k=>k>70);for(let k=0;k<(lim<0?p.length/2:lim);k+=4)pts.push([p[k*2],p[k*2+1]])}}
   else if(s.type==='site'){pts=[[site.box[0],site.box[1]],[site.box[2],site.box[3]]]}
@@ -725,7 +740,33 @@ function goEvent(e){if(e.site)return selectSite();if(e.dam!==undefined)selectDam
 // ---------- panels
 const fmtD=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const fmtDs=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
-function renderSrc(){const L=A[LAST],N=Math.round((dayN-day0)/DAY);const nx=(m,r)=>{let i=N+1;while(i%m!==r)i++;return day0+i*DAY};const lS1=[...A].reverse().find(a=>a.s.includes('S1')),lS2=[...A].reverse().find(a=>a.s.includes('S2'));
+function renderCaseSources() {
+  const host = $('src');
+  const detailsOpen = host.querySelector('details')?.open ? ' open' : '';
+  if (sel?.type === 'site') {
+    const dates = siteDates();
+    const range = dates.length > 1 ? [[dates[0], 'First selected'], [dates.at(-1), 'Last selected']] :
+      [[dates[0], 'Selected scene']];
+    host.innerHTML = H3('src','Data · Ruse–Giurgiu') + `<div class="srcm">
+      <div class="sl">Copernicus <b>Sentinel-2</b> optical</div>
+      <div class="note">${RM.dates.length} archived water masks · ${RM.res} m mapped grid</div>
+      <div class="pass">${range.map(([i, label]) => `<div><span>${label}</span><b>${i === undefined ? 'None' : fmtD(RM.dates[i])}</b></div>`).join('')}</div></div>
+      <details${detailsOpen}><summary>Other sources</summary><dl><dt>Water occurrence</dt><dd>JRC Global Surface Water</dd><dt>Buildings</dt><dd>Overture Maps</dd>
+      <dt>Archive</dt><dd><a href="data/ruse/meta.json" target="_blank" rel="noopener" style="color:var(--blue)">Scene dates and water areas</a></dd></dl></details>`;
+    return true;
+  }
+  if (sel?.type !== 'kak') return false;
+  const { reservoir, downstream } = kakEvidence();
+  host.innerHTML = H3('src','Data · Kakhovka') + `<div class="srcm">
+    <div class="sl">Copernicus <b>Sentinel-1</b> radar</div>
+    <div class="note">${kakDates.length} archived radar dates · ${fmtDs(kakDates[0])} to ${fmtD(kakDates.at(-1))}</div>
+    <div class="pass"><div><span>Reservoir scene</span><b>${fmtD(reservoir.d)}</b></div>
+      <div><span>Downstream scene</span><b>${fmtD(downstream.d)}</b></div></div></div>
+    <details${detailsOpen}><summary>Other sources</summary><dl><dt>Water occurrence</dt><dd>JRC Global Surface Water</dd><dt>Buildings</dt><dd>Overture Maps</dd>
+    <dt>Archive</dt><dd><a href="data/kak/meta.json" target="_blank" rel="noopener" style="color:var(--blue)">Scene dates and classified areas</a></dd></dl></details>`;
+  return true;
+}
+function renderSrc(){if(renderCaseSources())return;const L=A[LAST],N=Math.round((dayN-day0)/DAY);const nx=(m,r)=>{let i=N+1;while(i%m!==r)i++;return day0+i*DAY};
   $('src').innerHTML=H3('src','Data')+`<div class="srcm"><div class="sl">Copernicus <b>Sentinel-1</b> radar · <b>Sentinel-2</b> optical</div><div class="sl">Galileo positioning</div>
   <div class="pass"><div><span>Last pass</span><b>${fmtDs(L.t)}</b><em>${L.s.map(k=>SENS[k]?SENS[k].l:k).join(' + ')}</em></div><div><span>Next pass</span><b>${fmtDs(Math.min(nx(6,0),nx(5,2)))}</b><em>S1 ${fmtDs(nx(6,0))} · S2 ${fmtDs(nx(5,2))}</em></div></div></div>
   <details><summary>Other sources</summary><dl><dt>Level</dt><dd>SWOT KaRIn altimetry</dd><dt>Thermal</dt><dd>Landsat 8/9 TIRS (100 m), Sentinel-3 SLSTR (1 km)</dd><dt>Water gradient</dt><dd>JRC Global Surface Water occurrence, 1984–2021</dd><dt>Terrain</dt><dd>AWS Terrain Tiles: ~1 km Europe, ~150 m Bulgaria, lower Danube and Kakhovka, ~14 m Ruse</dd><dt>Buildings</dt><dd>Overture Maps; heights partly estimated, Kakhovka towns as simple blocks</dd><dt>Case study</dt><dd>Kakhovka 2023, Sentinel-1 radar</dd><dt>Towns</dt><dd>Overture Maps localities</dd><dt>Dams</dt><dd>Overture Maps / OpenStreetMap, all of Europe (crest 120 m+ or named)</dd></dl></details>`}
@@ -736,11 +777,49 @@ function renderRep(){const L=A[LAST],top=reportEvents();const e0=top[0];
   <div class="note" style="margin-top:6px">Items marked REAL come from your Sentinel-2 masks. The rest are simulated for the mock-up.</div>`;
   $('rep').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>goEvent(top[+b.dataset.k]))}
 function evInScope(){let ev=activeEvents();if(sel&&sel.type==='kak')return[];if(sel&&sel.type==='site')ev=ev.filter(e=>e.site);else if(sel&&sel.sys!==undefined&&sel.sys!==null&&sel.sys>=0)ev=ev.filter(e=>e.sys===sel.sys);else if(sel&&sel.type==='basin')ev=ev.filter(e=>basinOfSys[e.sys]===sel.basin);return ev}
-function renderSum(){if(sel&&sel.type==='kak'){$('sum').innerHTML=H3('sum','Changes · Kakhovka case')+`<div class="note">This case runs on its own 2023 radar dates, so the 2026 timeline does not apply. Use the chart in the case panel to move through time.</div>`;return}const ev=evInScope(),cols=colOfA(),arr=[...selA].sort((a,b)=>a-b);
+const caseKpi = (value, label) => `<div><b>${value}</b><span>${label}</span></div>`;
+function renderCaseChanges() {
+  const host = $('sum');
+  if (sel?.type === 'site') {
+    const dates = siteDates();
+    const first = dates[0], latest = dates.at(-1);
+    const title = H3('sum','Changes · Ruse–Giurgiu');
+    if (first === undefined) {
+      host.innerHTML = title + '<div class="note">No archived Ruse–Giurgiu Sentinel-2 scenes selected. Choose a date in the site chart.</div>';
+      return true;
+    }
+    if (first === latest) {
+      host.innerHTML = title + `<div class="kpis">${caseKpi(RM.area[latest].toFixed(2), 'Water area (km²)')}</div>
+        <div class="row"><span>Scene</span><b>${fmtD(RM.dates[latest])}</b></div>
+        <div class="note">Select two dates to compare water area.</div>`;
+      return true;
+    }
+    const delta = RM.area[latest] - RM.area[first];
+    const magnitude = Math.abs(delta).toFixed(2);
+    const deltaLabel = `${magnitude === '0.00' ? '' : delta < 0 ? '−' : '+'}${magnitude}`;
+    host.innerHTML = title + `<div class="kpis">${caseKpi(RM.area[first].toFixed(2), 'First area (km²)')}${caseKpi(RM.area[latest].toFixed(2), 'Last area (km²)')}${caseKpi(deltaLabel, 'Net change (km²)')}</div>
+      <div class="row"><span>Compared scenes</span><b>${fmtDs(RM.dates[first])} to ${fmtD(RM.dates[latest])}</b></div>
+      <div class="note">First and last of ${dates.length} selected Sentinel-2 scenes.</div>`;
+    return true;
+  }
+  if (sel?.type !== 'kak') return false;
+  const { cursor, reservoir, downstream } = kakEvidence();
+  const paired = scene => scene.d !== scene.ref;
+  const dates = scene => `${fmtD(scene.d)}${paired(scene) ? ' vs ' + fmtDs(scene.ref) : ''}`;
+  host.innerHTML = H3('sum','Changes · Kakhovka') + `<div class="kpis">
+    ${caseKpi(reservoir.km2.toFixed(1), 'Reservoir water (km²)')}
+    ${caseKpi(paired(reservoir) ? reservoir.lost.toFixed(1) : '—', 'Reservoir dried (km²)')}
+    ${caseKpi(paired(downstream) ? downstream.neu.toFixed(1) : '—', 'New downstream water (km²)')}
+    </div><div class="row"><span>Reservoir</span><b>${dates(reservoir)}</b></div>
+    <div class="row"><span>Downstream</span><b>${dates(downstream)}</b></div>
+    <div class="note">Radar scenes on or before ${fmtD(cursor)}. Changes use each scene’s saved reference.</div>`;
+  return true;
+}
+function renderSum(){if(renderCaseChanges())return;const ev=evInScope(),cols=colOfA(),arr=[...selA].sort((a,b)=>a-b);
   const loss=ev.filter(e=>e.kind==='loss').length,gain=ev.length-loss;const dm=new Set(ev.filter(e=>e.dam!==undefined).map(e=>e.dam)).size,rr=ev.filter(e=>e.ri!==undefined||e.site).length;
   const types=[...DT.loss,...DT.gain,...DT.th].map(t=>[t,ev.filter(e=>e.type===t).length,DT.loss.includes(t)]).filter(x=>x[1]);const mx=Math.max(1,...types.map(x=>x[1]));
   const span=arr.length===1?fmtD(A[arr[0]].t):`${fmtDs(A[arr[0]].t)} to ${fmtD(A[arr[arr.length-1]].t)}`;
-  const scope=sel?(sel.type==='kak'?'Kakhovka (2023 case, own dates)':sel.type==='dam'?D[sel.dam].n+' system':sel.type==='site'?site.name:sel.type==='basin'?G.basins[sel.basin].n+' basin':(sel.name||'River')+' system'):'All Europe';
+  const scope=sel?(sel.type==='dam'?D[sel.dam].n+' system':sel.type==='basin'?G.basins[sel.basin].n+' basin':(sel.name||'River')+' system'):'All Europe';
   $('sum').innerHTML=H3('sum',`Changes · ${esc(scope)}`)+`<div class="note" style="margin:-4px 0 8px">${arr.length} image${arr.length>1?'s':''} · ${span}</div>
   <div class="kpis"><div><b>${ev.length}</b><span>changes</span></div><div><b>${dm}</b><span>dams</span></div><div><b>${rr}</b><span>river reaches</span></div></div>
   <div class="row"><span>Water lost</span><b>${loss}</b></div><div class="row"><span>Water gained</span><b>${gain}</b></div>
@@ -813,7 +892,7 @@ function drawTL(){const w=svg.clientWidth,h=svg.clientHeight,ly=h-24,cols=colOfA
   if(hoverA>=0)s+=`<circle cx="${tlX(A[hoverA].t)}" cy="${ly}" r="6.5" fill="none" stroke="#fff"/>`;
   svg.innerHTML=s;
   const arr=[...selA].sort((a,b)=>a-b),n=arr.reduce((t,ai)=>t+A[ai].ev.length,0);
-  $('tlread').innerHTML=arr.length===1?`<b>${fmtD(A[arr[0]].t)}</b> · ${A[arr[0]].s.map(x=>SENS[x].n).join(', ')} · ${n} changes`:`<b>${arr.length} images</b> · ${fmtDs(A[arr[0]].t)} to ${fmtD(A[arr[arr.length-1]].t)} · ${n} changes`;
+  $('tlread').innerHTML=sel?.type==='kak'?'<b>Europe timeline</b> · Use the 2023 chart in the Kakhovka case for radar dates.':arr.length===1?`<b>${fmtD(A[arr[0]].t)}</b> · ${A[arr[0]].s.map(x=>SENS[x].n).join(', ')} · ${n} changes`:`<b>${arr.length} images</b> · ${fmtDs(A[arr[0]].t)} to ${fmtD(A[arr[arr.length-1]].t)} · ${n} changes`;
   $('quick').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.q===quick))}
 const nearestA=x=>{let b=-1,bd=1e9;A.forEach((a,i)=>{if(!visA(i))return;const d=Math.abs(tlX(a.t)-x);if(d<bd){bd=d;b=i}});return b};
 svg.addEventListener('pointerdown',e=>{brush=[e.offsetX,e.offsetX];svg.setPointerCapture(e.pointerId)});
@@ -831,7 +910,7 @@ $('sens').innerHTML=Object.entries(SENS).map(([k,v])=>`<label><input type="check
 $('lmT').onclick=()=>{const o=$('lmenu').classList.toggle('open');$('lmT').setAttribute('aria-expanded',o)};
 $('smT').onclick=()=>{const o=$('smenu').classList.toggle('open');$('smT').setAttribute('aria-expanded',o)};
 $('sens').addEventListener('change',e=>{const b=e.target.closest('input');if(!b)return;const k=b.dataset.s;sensOn[k]=b.checked?1:0;if(!Object.values(sensOn).some(Boolean)){sensOn[k]=1;b.checked=true}selA=new Set([...selA].filter(visA));if(!selA.size){const v=A.filter(a=>visA(a.i));selA=new Set([v[v.length-1].i])}changeSel()});
-function changeSel(){drawTL();drawChanges();renderSum();renderDet();drawSite();renderAl();renderOpKeepMsg()}
+function changeSel(){drawTL();drawChanges();if(sel?.type==='site')renderSrc();renderSum();renderDet();drawSite();renderAl();renderOpKeepMsg()}
 
 // ---------- search
 const idx=[{k:'kak',n:'Kakhovka dam breach 2023',s:'Case · real Sentinel-1 radar'},{k:'kak',n:'Kherson',s:'Kakhovka case'},{k:'site',n:site.name,s:'Site · 26 real Sentinel-2 images'},{k:'site',n:'Ruse',s:'Site'},{k:'site',n:'Giurgiu',s:'Site'},...D.map((d,i)=>({k:'dam',i,n:d.n,s:`Dam · ${d.river}, ${d.cc}`})),...[...new Map(rv.filter(r=>r.n).map(r=>[r.n,r])).values()].map(r=>({k:'river',sys:r.c,n:r.n,s:'River'})),...G.basins.map((b,i)=>({k:'basin',i,n:b.n+' basin',s:'Basin'}))];
@@ -1098,6 +1177,6 @@ const sstep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-
 }
 }
 </script>
-<script type="module" src="tagus-app.mjs?v=native-shell-3"></script>
+<script type="module" src="tagus-app.mjs?v=case-boards-1"></script>
 </body>
 </html>

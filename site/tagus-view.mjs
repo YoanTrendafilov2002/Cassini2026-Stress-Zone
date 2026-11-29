@@ -1,6 +1,6 @@
 import { DAY, HOUR, allowedRecords, chartPosition, formatAge, formatDay, formatTime, instant, observedFrameAt, validateArchive } from './tagus-archive.mjs';
 import { escapeHtml as html, lineChart, numeric } from './tagus-charts.mjs';
-import { mountTagusStory } from './tagus-story-view.mjs?v=native-shell-2';
+import { mountTagusStory } from './tagus-story-view.mjs?v=case-boards-1';
 import {
   compareTagus, compareTagusPerturbations, DAM_CONFIG, DAM_IDS, DEFAULT_EDITS, HORIZON_HOURS,
   MAX_CONTROLLED_RAMP, MAX_SPILL, SECONDS_PER_HOUR,
@@ -50,7 +50,7 @@ function sourceLink(archive, sourceId) {
 }
 
 function metrics(entries) {
-  return `<dl class="tagus-metrics">${entries.map(([label, value]) =>
+  return `<dl class="kpis tagus-metrics">${entries.map(([label, value]) =>
     `<div><dt>${html(label)}</dt><dd>${html(value)}</dd></div>`).join('')}</dl>`;
 }
 
@@ -154,8 +154,13 @@ export function mountTagus(panel, archive, hooks = {}, detail = null) {
 
   panel.innerHTML = `
     <header class="tagus-heading card site">
-      <div><p class="tagus-eyebrow">Spain · Portugal</p><h1>Tagus–Tejo</h1></div>
-      <button type="button" class="tagus-quiet" data-action="close" aria-label="Close Tagus view">×</button>
+      <div class="tagus-case-head">
+        <span class="tagus-eyebrow">Case · February 2026 flood</span>
+        <button type="button" class="x" data-action="close" aria-label="Close Tagus view">×</button>
+      </div>
+      <h1 class="big">Tagus–Tejo</h1>
+      <div class="note">Spain · Portugal · ${FULL_EVENT}</div>
+      <div id="tagus-case-reading" hidden></div>
     </header>
     ${initialPlace ? `<section class="tagus-section card tagus-local-sites" aria-labelledby="tagus-local-title">
       <div class="tagus-section-head"><h2 id="tagus-local-title">3D map detail</h2></div>
@@ -179,9 +184,12 @@ export function mountTagus(panel, archive, hooks = {}, detail = null) {
       <ol id="tagus-chain" class="tagus-chain" aria-label="River sites in the direction of flow"></ol>
     </section>
     <div id="tagus-replay">
-      <nav class="tagus-evidence-nav" aria-label="Replay evidence">
-        ${EVIDENCE_VIEWS.map(([id, label]) => `<button type="button" data-evidence="${id}" aria-pressed="${id === 'station'}" aria-controls="tagus-evidence-${id}">
-          <span>${label}</span><small id="tagus-${id}-status"></small></button>`).join('')}
+      <nav class="card rep tagus-evidence-nav" aria-label="Replay evidence">
+        <h3>Replay evidence</h3>
+        <div class="seg">
+          ${EVIDENCE_VIEWS.map(([id, label]) => `<button type="button" data-evidence="${id}" aria-pressed="${id === 'station'}" aria-controls="tagus-evidence-${id}">
+            <span>${label}</span><small id="tagus-${id}-status"></small></button>`).join('')}
+        </div>
       </nav>
       <section class="tagus-section card" id="tagus-replay-clock" aria-labelledby="tagus-event-title">
         <div class="tagus-section-head"><h2 id="tagus-event-title">February 2026 flood</h2><span class="tagus-date">${FULL_EVENT}</span></div>
@@ -228,14 +236,14 @@ export function mountTagus(panel, archive, hooks = {}, detail = null) {
         </section>
       </div>
       <section class="tagus-section card tagus-review">
-        <div class="tagus-section-head"><h2>Historical release comparison</h2><span class="tagus-state">Needs review</span></div>
+        <div class="tagus-section-head"><h2>Historical release comparison</h2><span class="badge">Needs review</span></div>
         <p>Event-matched total outflows, reservoir storage, operating limits, and lateral flows are incomplete. These records support replay and provenance checks. Release effects require calibrated routing and validation against a separate event.</p>
         <button type="button" class="tagus-link-button" data-open-event>Explore February event actions →</button>
       </section>
     </div>
     <div id="tagus-simulate" hidden>
       <section class="tagus-section card tagus-training" id="tagus-simulation-controls" hidden>
-        <div class="tagus-section-head"><h2>Release changes</h2><span class="tagus-state" id="tagus-simulation-badge">Synthetic training</span></div>
+        <div class="tagus-section-head"><h2>Release changes</h2><span class="badge" id="tagus-simulation-badge">Synthetic training</span></div>
         <div class="tagus-switch seg" aria-label="Simulation context">${SIMULATION_CONTEXTS.map(([id, name]) =>
           `<button type="button" data-simulation="${id}" aria-pressed="${state.simulationContext === id}">${name}</button>`).join('')}</div>
         <div class="tagus-switch seg" aria-label="Level of detail">
@@ -258,12 +266,12 @@ export function mountTagus(panel, archive, hooks = {}, detail = null) {
               <select id="tagus-k"><option value="1">K = 1 h</option><option value="2" selected>K = 2 h</option><option value="4">K = 4 h</option></select>
             </label>
           </div>
-          <button type="submit" id="tagus-run" class="tagus-primary">Simulate releases</button>
+          <button type="submit" id="tagus-run" class="btn pri tagus-run">Simulate releases</button>
           <p id="tagus-run-error" class="tagus-error" role="alert" hidden></p>
         </form>
       </section>
       <section class="tagus-section card tagus-scenario-cursor" id="tagus-release-summary" aria-labelledby="tagus-release-title" hidden>
-        <div class="tagus-section-head"><h2 id="tagus-release-title">Releases along the river</h2><span class="tagus-state" id="tagus-release-badge">Synthetic</span></div>
+        <div class="tagus-section-head"><h2 id="tagus-release-title">Releases along the river</h2><span class="badge" id="tagus-release-badge">Synthetic</span></div>
         <div class="tagus-switch seg" id="tagus-result-display" aria-label="Scenario display">${SCENARIO_MODES.map(([id, name]) =>
           `<button type="button" data-change="${id}" aria-pressed="${state.changeView === id}">${name}</button>`).join('')}</div>
         <div class="tagus-slider-head"><label for="tagus-scenario-hour" id="tagus-scenario-label">Scenario hour</label><output for="tagus-scenario-hour" id="tagus-scenario-out" aria-live="off"></output></div>
@@ -306,7 +314,12 @@ export function mountTagus(panel, archive, hooks = {}, detail = null) {
       </details>
     </div>`;
   const simulationControls = element('tagus-simulation-controls');
-  panel.querySelector('.tagus-connected').before(simulationControls);
+  const connectionBoard = panel.querySelector('.tagus-connected');
+  const townBoard = panel.querySelector('.tagus-local-sites');
+  if (townBoard) element('tagus-replay').after(townBoard);
+  element('tagus-replay').after(connectionBoard);
+  connectionBoard.before(simulationControls);
+  const caseReading = element('tagus-case-reading');
   const playbackButton = element('tagus-scenario-play');
   const releaseCards = new Map([...element('tagus-release-sites').querySelectorAll('[data-release-asset]')].map(button => [
     button.dataset.releaseAsset,
@@ -408,19 +421,18 @@ export function mountTagus(panel, archive, hooks = {}, detail = null) {
       </li>`;
     }).join('');
     const neighbor = (relation, asset, more) => `<div class="tagus-neighbor" data-relation="${relation}">
-      <span class="tagus-neighbor-label">${relation === 'upstream' ? 'Upstream · flows in from' : 'Downstream · flows toward'}</span>
-      ${asset ? `<button type="button" data-asset="${html(asset.id)}" class="tagus-link-button">${html(asset.name)}</button>` :
-        '<strong>None in this corridor</strong>'}
-      ${more > 0 ? `<small>+${more} ${more === 1 ? 'site' : 'sites'} ${relation}</small>` : ''}</div>`;
+      <dt>${relation === 'upstream' ? 'Upstream' : 'Downstream'}</dt>
+      <dd>${asset ? `<button type="button" data-asset="${html(asset.id)}" class="tagus-link-button">${html(asset.name)}</button>` :
+        'None in this corridor'}${more > 0 ? ` <small>+${more} ${more === 1 ? 'site' : 'sites'}</small>` : ''}</dd></div>`;
     const branch = ['fratel', 'belver'].includes(selected.id) ? 'Ocreza joins the Tagus between Fratel and Belver.' :
       selected.id === 'almourol' ? 'Zêzere joins between Tramagal and this gauge.' : '';
     const include = state.tab === 'simulate' && selected.kind === 'dam' ?
       `<button type="button" class="tagus-link-button" data-action="toggle-selected-dam" aria-pressed="${state.edits.has(selected.id)}">Include ${html(selected.name)} in scenario</button>` : '';
-    element('tagus-site').innerHTML = `<div class="tagus-site-line"><strong>${html(selected.name)}</strong><span>
-      ${html(selected.kind === 'dam' ? 'Dam · ' + selected.operator : 'River gauge · ' + selected.operator)}${selected.stationId ? ' · ' + html(selected.stationId) : ''}</span></div>
-      <div id="tagus-neighbors" class="tagus-neighbors" aria-label="Immediately connected sites">
+    element('tagus-site').innerHTML = `<div class="big">${html(selected.name)}</div><div class="note">
+      ${html(selected.kind === 'dam' ? 'Dam · ' + selected.operator : 'River gauge · ' + selected.operator)}${selected.stationId ? ' · ' + html(selected.stationId) : ''}</div>
+      <dl id="tagus-neighbors" class="dam-flow tagus-neighbors" aria-label="Immediately connected sites">
         ${neighbor('upstream', ordered[index - 1], index - 1)}${neighbor('downstream', ordered[index + 1], ordered.length - index - 2)}
-      </div>
+      </dl>
       ${branch ? `<p class="tagus-note">${html(branch)}</p>` : ''}${include}`;
     hooks.selectAsset?.(selected.id);
   }
@@ -462,12 +474,19 @@ export function mountTagus(panel, archive, hooks = {}, detail = null) {
     hooks.showObserved?.({ nodes, readingsBySite, mode: state.replayMode, cutoff: state.cutoff, story: state.evidence === 'story' });
   }
 
+  function syncCaseReading() {
+    const readingView = state.evidence === 'station' || state.evidence === 'flows';
+    caseReading.hidden = state.tab !== 'replay' || !readingView || !caseReading.childElementCount;
+  }
+
   function renderObservations() {
     const host = element('tagus-observations');
     const sourceOpen = host.querySelector('details')?.open;
     const asset = byId.get(state.selected);
     const choices = archive.series.filter(series => series.assetId === asset.id);
     if (!choices.length) {
+      caseReading.replaceChildren();
+      syncCaseReading();
       element('tagus-station-status').textContent = 'Data gap';
       host.innerHTML = `<h2>${html(asset.name)} observations</h2><p class="tagus-empty">No verified readings for ${FULL_EVENT}.</p>`;
       return;
@@ -490,6 +509,13 @@ export function mountTagus(panel, archive, hooks = {}, detail = null) {
     const age = recordTime === null ? '' : formatAge(state.cutoff - recordTime);
     const definition = series.name.replace(asset.name + ' ', '');
     const observationLabel = series.precision === 'day' ? 'Reporting date' : 'Observed';
+    const previous = latest ? mostRecent(points, chartPosition(latest.time) - 1, separateClock) : null;
+    const delta = previous ? signed(latest.value - previous.value) + ' ' + series.unit : '';
+    caseReading.innerHTML = latest ? metrics([
+      [`${asset.name} · ${definition}`, `${numeric(latest.value)} ${series.unit}`],
+      ...(previous ? [['Change from prior record', delta]] : []),
+    ]) + `<div class="note">${observationLabel} · ${html(formatTime(latest.time))}</div>` : '';
+    syncCaseReading();
     const chart = lineChart([{ points: points.map(point => ({ x: chartPosition(point.time) ?? NaN, y: point.value })) }], {
       title: series.name + ' (' + series.unit + ') · ' + timing,
       start: windowStart, end: windowEnd, cursor: separateClock || series.precision === 'day' ? null : state.cutoff,
@@ -497,10 +523,12 @@ export function mountTagus(panel, archive, hooks = {}, detail = null) {
       gap: series.precision === 'day' ? DAY * 1.15 : HOUR * 1.15, xLabel: formatDay,
     });
     const release = asset.kind === 'dam' && series.quantity === 'outflow';
-    const primary = latest ? `<div class="tagus-reading${release ? ' tagus-reading-release' : ''}">
-      <div><span class="tagus-reading-type">${html(definition)}</span><div class="tagus-value"><b>${html(numeric(latest.value))}</b> ${html(series.unit)}</div></div>
-      <dl class="tagus-reading-time"><div><dt>${observationLabel}</dt><dd>${html(formatTime(latest.time))}${age ? ' · ' + html(age) + ' before cursor' : ''}</dd></div>
-        <div><dt>Public evidence</dt><dd>${latest.availableAt ? html(formatTime(latest.availableAt)) : 'Time unverified'}</dd></div></dl></div>` :
+    const primary = latest ? `<div class="srcm tagus-reading${release ? ' tagus-reading-release' : ''}">
+      <div class="sl"><b class="tagus-reading-type">${html(definition)}</b></div>
+      <div class="tagus-value"><b>${html(numeric(latest.value))}</b> ${html(series.unit)}</div>
+      <div class="pass"><div><span>${observationLabel}</span><b>${html(formatTime(latest.time))}</b>${age ? `<em>${html(age)} before cursor</em>` : ''}</div>
+        <div><span>Public evidence</span><b>${latest.availableAt ? html(formatTime(latest.availableAt)) : 'Time unverified'}</b></div></div></div>
+      ${previous ? `<div class="row tagus-reading-change"><span>Since previous record <small>${html(formatTime(previous.time))}</small></span><b>${html(delta)}</b></div>` : ''}` :
       `<p class="tagus-empty">${separateClock && points.length ? 'Chart-derived estimates use an unresolved source clock.' : state.replayMode === 'known' ?
         'No records in this series have verified public availability by the selected time.' : 'No reading in this series at or before the cursor.'}</p>`;
     host.innerHTML = `<div class="tagus-section-head"><h2>${html(asset.name)} observations</h2><span class="tagus-date">${points.length} records</span></div>
@@ -606,6 +634,7 @@ export function mountTagus(panel, archive, hooks = {}, detail = null) {
     if (!EVIDENCE_VIEWS.some(([key]) => key === id)) return;
     const changesStory = (state.evidence === 'story') !== (id === 'story');
     state.evidence = id;
+    syncCaseReading();
     for (const [key] of EVIDENCE_VIEWS) {
       element('tagus-evidence-' + key).hidden = key !== id;
       panel.querySelector('.tagus-evidence-nav [data-evidence="' + key + '"]').setAttribute('aria-pressed', String(key === id));
@@ -977,6 +1006,7 @@ export function mountTagus(panel, archive, hooks = {}, detail = null) {
     if (tab !== 'replay' && tab !== 'simulate') return;
     if (tab === 'replay') pauseScenario();
     state.tab = tab;
+    syncCaseReading();
     story.setActive(tab === 'replay' && state.evidence === 'story');
     hooks.changeTab?.(tab);
     element('tagus-replay').hidden = tab !== 'replay';

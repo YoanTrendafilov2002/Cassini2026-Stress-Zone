@@ -8,6 +8,8 @@
   --tagus-flow-down: var(--teal);
   --tagus-flow-focus: var(--ink);
   --tagus-flow-ink: #0d0f13;
+  --tagus-callout-fill: rgba(8,10,14,.9);
+  --tagus-callout-border: #ffffff26;
 }
 
 .tagus-flow-overlay {
@@ -48,15 +50,15 @@
   z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 6px;
+  gap: 6px;
+  padding: 3px 8px;
   min-height: 28px;
-  border: 1px solid #ffffff26;
-  border-radius: 6px;
-  background: rgba(8,10,14,.90);
+  border: 1px solid var(--tagus-callout-border);
+  border-radius: 10px;
+  background: var(--tagus-callout-fill);
   color: var(--ink);
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12px;
   pointer-events: auto;
 }
 #tagus-pins .tagus-map-pin:hover { border-color: var(--ui); }
@@ -64,8 +66,7 @@
 #tagus-pins .tagus-map-pin[aria-pressed="true"] {
   z-index: 2;
   border-color: var(--ui);
-  color: var(--ink);
-  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--ui);
 }
 #tagus-pins .tagus-map-pin[hidden] { display: none; }
 
@@ -76,16 +77,16 @@
   width: max-content;
   max-width: min(calc(100% - 24px), var(--tagus-map-width, 100%));
   padding: 8px 10px;
-  border: 1px solid #ffffff26;
+  border: 1px solid var(--tagus-callout-border);
   border-radius: 10px;
-  background: rgba(8,10,14,.90);
+  background: var(--tagus-callout-fill);
   color: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.35;
   pointer-events: none;
 }
 .tagus-flow-legend[hidden] { display: none; }
-.tagus-flow-legend strong { color: var(--mute); font: 700 10.5px var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+.tagus-flow-legend strong { color: var(--mute); font: 700 11px var(--mono); text-transform: uppercase; letter-spacing: .05em; }
 .tagus-flow-legend ul {
   display: flex;
   flex-wrap: wrap;
@@ -94,8 +95,8 @@
   margin: 4px 0 3px;
   list-style: none;
 }
-.tagus-flow-legend li { display: inline-flex; align-items: center; gap: 4px; }
-.tagus-flow-legend p { margin: 0; color: var(--mute); }
+.tagus-flow-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.tagus-flow-legend p { margin: 0; color: var(--mute); font-size: 11px; }
 .tagus-flow-route-label a { color: var(--blue); pointer-events: auto; }
 .tagus-flow-sample { width: 11px; border-top: 2px solid var(--tagus-flow-color); }
 .tagus-flow-upstream { border-top-style: dashed; }
@@ -117,7 +118,7 @@
 .tagus-flow-overlay [data-flow-change="increase"] .tagus-flow-signal { display: initial; stroke: var(--amber); }
 .tagus-flow-overlay [data-flow-change="decrease"] .tagus-flow-signal { display: initial; stroke: var(--dry); }
 .tagus-flow-overlay [data-flow-change] .tagus-flow-shadow { stroke-width: calc(var(--tagus-flow-signal-width, 5px) + 2px); }
-.tagus-pin-labels { display: grid; line-height: 1.18; }
+.tagus-pin-labels { display: grid; line-height: 1.25; font-weight: 600; }
 .tagus-pin-flow { margin-top: 2px; color: var(--ui); font: 10px var(--mono); }
 .tagus-pin-onset {
   justify-self: start;
@@ -142,7 +143,7 @@
   pointer-events: auto;
   min-height: 26px;
   padding: 0 7px;
-  border: 1px solid #ffffff26;
+  border: 1px solid var(--tagus-callout-border);
   border-radius: 8px;
   background: rgba(10,12,16,.7);
   color: var(--ink);
@@ -162,7 +163,9 @@
 }
 
 @media (max-width: 430px) {
+  #tagus-pins .tagus-map-pin { padding-inline: 6px; font-size: 11px; }
   .tagus-flow-legend { padding: 6px 7px; font-size: 10px; }
+  .tagus-flow-legend p { font-size: 10px; }
   .tagus-flow-legend ul { gap: 2px 6px; }
   .tagus-flow-legend .tagus-flow-context { max-width: 190px; }
   .tagus-flow-legend .tagus-flow-change-key { display: none; }

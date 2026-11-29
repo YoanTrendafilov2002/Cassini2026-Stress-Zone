@@ -11,7 +11,7 @@ const thresholdLabel = value => `${value.toFixed(1)} dB`;
 const DEFAULT_DATE = '2026-02-08';
 
 function valueCards(rows) {
-  return `<dl class="tagus-metrics">${rows.map(([label, value]) =>
+  return `<dl class="kpis tagus-metrics">${rows.map(([label, value]) =>
     `<div><dt>${html(label)}</dt><dd>${html(value)}</dd></div>`).join('')}</dl>`;
 }
 
@@ -62,8 +62,8 @@ export function mountTagusStory(host, { showFrame, fit, onTimeline }) {
   }
 
   function install() {
-    host.innerHTML = `<div class="tagus-section-head"><h2>Sentinel-1 flood story</h2><span class="tagus-state">Retrospective</span></div>
-      <p class="tagus-note">38 radar scenes across the Spanish reservoir cascade and Portuguese floodplain, from November 2025 to March 2026. The attachment supplies acquisition dates. Exact times, product IDs and public availability are unverified.</p>
+    host.innerHTML = `<div class="tagus-section-head"><h2>Sentinel-1 flood story</h2><span class="badge">Retrospective</span></div>
+      <div class="srcm"><div class="sl"><b>Sentinel-1 radar</b> · 38 archived scenes</div><div class="note">November 2025–March 2026 · Acquisition dates only</div></div>
       <div class="tagus-story-pickers">
         <label class="tagus-field" for="tagus-story-area">Area<select id="tagus-story-area">${data.layers.map((item, index) =>
           `<option value="${index}">${item.id === 'reservoir' ? 'Spanish reservoirs' : 'Portuguese floodplain'}</option>`).join('')}</select></label>
@@ -85,7 +85,7 @@ export function mountTagusStory(host, { showFrame, fit, onTimeline }) {
         </div>
         <figcaption id="tagus-story-pair-label"></figcaption>
       </figure>
-      <div class="tagus-switch" aria-label="Before and after">${[['before', 'Before'], ['compare', 'Swipe'], ['after', 'After']].map(([mode, label]) =>
+      <div class="tagus-switch seg" aria-label="Before and after">${[['before', 'Before'], ['compare', 'Swipe'], ['after', 'After']].map(([mode, label]) =>
         `<button type="button" data-story-view="${mode}" aria-pressed="${mode === swipeMode}">${label}</button>`).join('')}</div>
       <label id="tagus-story-swipe-label" class="tagus-field" for="tagus-story-swipe">Before/after divider
         <input type="range" id="tagus-story-swipe" min="0" max="100" value="50"></label>
@@ -253,7 +253,7 @@ export function mountTagusStory(host, { showFrame, fit, onTimeline }) {
       const { stats } = pair;
       const reservoir = selectedLayer.id === 'reservoir';
       const earlierAreas = selectedLayer.scenes.filter(scene => scene.d < data.event).map(scene => scene.stats.waterAreaKm2);
-      find('readings').innerHTML = `<h3>${html(reservoir ? data.case.resTitle : data.case.downTitle)}</h3>
+      find('readings').innerHTML = `<h3>Changes · ${html(reservoir ? data.case.resTitle : data.case.downTitle)}</h3>
         ${valueCards([['Radar-visible water', area(stats.now)], ['Earlier radar-visible water', area(stats.reference)],
           ['Newly detected water', area(stats.new)], ['Water lost', area(stats.lost)],
           ['Paired coverage of analysis mask', Number.isFinite(stats.pairedCoverage) ? `${numeric(stats.pairedCoverage, 1)}%` : '—'], ['Area with missing samples', area(stats.noData)]])}

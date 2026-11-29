@@ -271,6 +271,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
       await page.locator('[data-series="cedillo-outflow-daily"]').click();
       await waitForText(page, '#tagus-observations', '8 records');
       assert.match(await page.locator('#tagus-observations').textContent(), /calendar.date|reporting boundary/i);
+      assert.match(await page.locator('#tagus-observations .tagus-reading-change').textContent(), /Since previous record.*[+−-][\d,.]+ m³\/s/s);
       await page.locator('[data-series="cedillo-outflow-chart"]').click();
       await waitForText(page, '#tagus-observations', '192 records');
       assert.match(await page.locator('#tagus-observations').textContent(), /chart clock|clock offset/i);
@@ -283,6 +284,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
       assert.doesNotMatch(checkpointLabels.join(' '), /ANEPC warning|Belver archive|Almourol peak/i);
       await page.locator('#tagus-checkpoint').selectOption('2026-02-05T14:00:00Z');
       await waitForText(page, '#tagus-observations', '0 records');
+      assert.equal(await page.locator('#tagus-observations .tagus-reading-change').count(), 0);
       await page.locator('[data-evidence="flows"]').click();
       const belverFlow = page.locator('[data-observed-asset="belver"]');
       const cedilloArchiveOnly = page.locator('[data-observed-asset="cedillo"]');
@@ -515,7 +517,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
       await page.waitForFunction(() => document.querySelector('#tagus-scenario-hour').valueAsNumber > 21);
       await page.getByRole('button', { name: 'Pause scenario on map' }).click();
       const popupHour = Number(await hour.inputValue());
-      assert.match(await popup.innerText(), new RegExp(`Hour ${popupHour}–${popupHour + 1}`));
+      assert.match(await popup.textContent(), new RegExp(`Hour ${popupHour}–${popupHour + 1}`));
       await popup.locator('[data-site-popup-close]').press('Escape');
       await popup.waitFor({ state: 'hidden' });
       assert.equal(await pin.evaluate(button => document.activeElement === button), true);
