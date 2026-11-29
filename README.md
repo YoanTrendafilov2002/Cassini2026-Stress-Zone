@@ -1,6 +1,6 @@
 # tanDAM
 
-[Open the live app](https://cassini2026-stress-zone.pages.dev/) · [User guide](docs/user-guide.md)
+[Open the live app](https://cassini2026-stress-zone.pages.dev/) · [User guide](docs/user-guide.md) · [Methodology paper](docs/methodology-paper.md)
 
 Explore European dams, compare Sentinel imagery, and try a one-slider release scenario on the Danube or Tagus.
 
