@@ -179,6 +179,13 @@ export function storyPairStats(layer, currentRaster, referenceRaster, maskRaster
   return comparePair(layer, currentRaster, referenceRaster, maskRaster, options, false).stats;
 }
 
+function radarGray(g0, gstep) {
+  return Uint8Array.from({ length: 256 }, (_, value) => {
+    const db = -(g0 + (value - 1) * gstep);
+    return Math.round(Math.min(1, Math.max(0, (db + 27) / 25)) * 215 + 25);
+  });
+}
+
 function paint(raster, water, change, { g0, gstep, showWater, showShoreline }) {
   const { width, height, pixels } = raster;
   const canvas = document.createElement('canvas');
@@ -187,10 +194,7 @@ function paint(raster, water, change, { g0, gstep, showWater, showShoreline }) {
   const context = canvas.getContext('2d');
   const image = context.createImageData(width, height);
   const { data } = image;
-  const gray = Uint8Array.from({ length: 256 }, (_, value) => {
-    const db = -(g0 + (value - 1) * gstep);
-    return Math.round(Math.min(1, Math.max(0, (db + 27) / 25)) * 215 + 25);
-  });
+  const gray = radarGray(g0, gstep);
   for (let index = 0; index < pixels.length; index++) {
     if (pixels[index] === 0) continue;
     const intensity = gray[pixels[index]];
@@ -235,4 +239,45 @@ export function renderStoryPair(layer, currentRaster, referenceRaster, maskRaste
     referenceCanvas: referenceRaster ? paint(referenceRaster, referenceWet, null, options) : null,
     stats,
   };
+}
+
+const WATER_NOW = [64, 230, 204];
+const WATER_GAINED = [158, 255, 237];
+const WATER_LOST = [42, 143, 138];
+const WATER_BEFORE = [26, 92, 94];
+
+export function renderStoryMap(layer, current, reference, mask, options) {
+  const { g0, gstep, showRadar = false, showWater = true, canvas = document.createElement('canvas') } = options;
+  const { width, height, pixels } = current;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const context = canvas.getContext('2d');
+  const image = context.createImageData(width, height);
+  const { data } = image;
+  const water = showWater ? comparePair(layer, current, reference, mask, options, true) : null;
+  const gray = showRadar ? radarGray(g0, gstep) : null;
+  for (let index = 0; index < pixels.length; index++) {
+    const sample = pixels[index];
+    if (!sample) continue;
+    const offset = index * 4;
+    if (gray) {
+      data[offset] = data[offset + 1] = data[offset + 2] = gray[sample];
+      data[offset + 3] = 255;
+    }
+    if (!water) continue;
+    const change = water.change?.[index];
+    let color;
+    if (change === 1) color = WATER_GAINED;
+    else if (change === 2) color = WATER_LOST;
+    else if (water.currentWet[index]) color = WATER_NOW;
+    else if (water.referenceWet?.[index]) color = WATER_BEFORE;
+    if (color) {
+      data[offset] = color[0];
+      data[offset + 1] = color[1];
+      data[offset + 2] = color[2];
+      data[offset + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return canvas;
 }

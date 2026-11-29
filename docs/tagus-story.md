@@ -4,6 +4,8 @@ The supplied `story_stepA.html` contains 19 acquisitions for the Spanish reservo
 
 The **Sentinel‑1 story** view is retrospective and uses its own acquisition timeline. The February event replay retains its dated gauge, release, GFM, Sentinel‑2, and ICEYE evidence. **Known at the time** uses verified public availability for those records. The story’s date-only images supply independent evidence of surface water. The GFM archive retains its own acquisition gap.
 
+The Tagus case opens on the 19 downstream acquisitions in the shared Site, Data, and Changes boards. The default pair is 15 January and 8 February 2026. The saved classified areas are 62.55 and 246.26 km², a net increase of 183.71 km² across the archived footprint. The water layer applies the saved threshold to each selected scene and uses the 3 dB rule below for the change colours. **Flood replay** opens the separate event clock, and **Radar story** adds the reservoir scenes, swipe, and threshold controls.
+
 ## Raster measurements
 
 - The reservoir raster has nominal 100 m cells at 0.01 km² per cell. The downstream raster has nominal 150 m cells at 0.0225 km² per cell.

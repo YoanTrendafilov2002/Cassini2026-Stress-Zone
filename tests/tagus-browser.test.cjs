@@ -54,6 +54,12 @@ async function openTagus(context) {
 async function enterTagus(page) {
   await page.getByRole('button', { name: 'Other cases', exact: true }).click();
   await page.getByRole('button', { name: 'Tagus Case Study', exact: true }).click();
+  await page.locator('#tagus-water-site').waitFor();
+}
+
+async function openFloodReplay(page) {
+  await page.locator('#tagus-water-site').getByRole('button', { name: 'Flood replay', exact: true }).click();
+  await page.locator('#tagus h1').waitFor();
 }
 
 async function waitForText(page, selector, text) {
@@ -100,12 +106,45 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
     const context = await createContext(browser, { viewport: { width: 1440, height: 900 } });
     try {
       const { page, pageErrors } = await openTagus(context);
-      await page.locator('#tagus h1').waitFor();
       await page.waitForFunction(() => !!window.tagusMap);
       await page.locator('#tagus-native-timeline').waitFor();
       assert.ok(await page.locator('#europe-timeline').isHidden());
-      assert.ok(await page.locator('#colL #tagus-sources').isVisible());
-      assert.ok(await page.locator('#colR #tagus').isVisible());
+      const sources = page.locator('#colL #tagus-sources');
+      assert.ok(await sources.isVisible());
+      const site = page.locator('#colR #tagus-water-site');
+      const changes = page.locator('#colR #tagus-water-changes');
+      const areas = changes.locator('.kpis > div > b');
+      const dates = site.locator('#tagus-water-chart circle[data-i]');
+      await dates.first().waitFor();
+      assert.equal(await dates.count(), 19);
+      assert.equal(await page.locator('#tagus-native-timeline').getAttribute('data-kind'), 'story');
+      assert.deepEqual(await areas.allTextContents(), ['62.55', '246.26', '+183.71']);
+      assert.match(await changes.textContent(), /15 Jan.*8 Feb 2026/s);
+      assert.match(await sources.textContent(), /Sentinel-1/);
+      const radar = site.getByRole('button', { name: 'Radar', exact: true });
+      const water = site.getByRole('button', { name: 'Water', exact: true });
+      assert.equal(await radar.getAttribute('aria-pressed'), 'false');
+      assert.equal(await water.getAttribute('aria-pressed'), 'true');
+      await radar.click();
+      assert.equal(await radar.getAttribute('aria-pressed'), 'true');
+      await radar.click();
+      await dates.nth(14).click();
+      assert.deepEqual(await areas.allTextContents(), ['246.26']);
+      assert.equal(await dates.nth(14).getAttribute('aria-pressed'), 'true');
+      assert.equal(await dates.nth(10).getAttribute('aria-pressed'), 'false');
+      assert.match(await sources.locator('.pass').textContent(), /8 Feb 2026/);
+      assert.doesNotMatch(await sources.locator('.pass').textContent(), /15 Jan/);
+      await dates.nth(10).click({ modifiers: ['Shift'] });
+      assert.deepEqual(await areas.allTextContents(), ['62.55', '246.26', '+183.71']);
+      assert.match(await sources.locator('.pass').textContent(), /15 Jan 2026.*8 Feb 2026/s);
+      assert.equal(await dates.nth(10).getAttribute('aria-pressed'), 'true');
+      await site.getByRole('button', { name: 'All 19 dates' }).click();
+      assert.deepEqual(await areas.allTextContents(), ['45.99', '70.63', '+24.64']);
+      const imageryTimeline = page.getByRole('slider', { name: 'Sentinel-1 acquisition' });
+      await imageryTimeline.press('Home');
+      assert.deepEqual(await areas.allTextContents(), ['45.99']);
+      assert.match(await sources.locator('.pass').textContent(), /16 Nov 2025/);
+
       const release = page.locator('#tagus-release');
       const releaseSlider = release.getByRole('slider', { name: 'Extra release at Cedillo' });
       await releaseSlider.waitFor();
@@ -122,6 +161,8 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
       assert.ok(await page.locator('#release-route-overlay').isHidden());
       await releaseSlider.press('Home');
       assert.match(await release.getByRole('img').getAttribute('aria-label'), /extra release is zero/);
+      await openFloodReplay(page);
+      assert.ok(await page.locator('#colR #tagus').isVisible());
       const layout = await page.evaluate(() => {
         const width = selector => document.querySelector(selector).getBoundingClientRect().width;
         return [width('#stage'), width('#app'), width('#colL'), width('#colR')];
@@ -460,7 +501,6 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
     });
     try {
       const { page, pageErrors } = await openTagus(context);
-      await page.locator('#tagus h1').waitFor();
       await page.locator('#bOp').click();
       await page.locator('[data-action="preset"]').click();
       await page.locator('#tagus-run').click();
@@ -488,7 +528,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
       await play.click();
       await page.waitForFunction(() => document.querySelector('#tagus-scenario-hour').valueAsNumber < 47);
       await page.locator('#bMon').click();
-      await page.locator('#tagus-replay').waitFor();
+      await page.locator('#tagus-water-site').waitFor();
       const switchHour = await hour.inputValue();
       await page.waitForTimeout(1000);
       assert.equal(await hour.inputValue(), switchHour);
@@ -593,7 +633,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
     }
   });
 
-  await t.test('Sentinel-1 story loads on demand and keeps retrospective scenes separate', async () => {
+  await t.test('Sentinel-1 scenes load after case selection and stay separate from replay availability', async () => {
     const context = await createContext(browser, { viewport: { width: 1440, height: 900 } });
     const storyRequests = [];
     context.on('request', request => {
@@ -601,12 +641,8 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
       if (path.includes('/data/tagus/story/')) storyRequests.push(path);
     });
     try {
-      const { page, pageErrors } = await openTagus(context);
-      await page.locator('#tagus h1').waitFor();
+      const { page, pageErrors } = await open(context, '');
       await page.waitForFunction(() => window.__damReady === 1);
-      const known = page.getByRole('button', { name: 'Known at the time', exact: true });
-      await known.click();
-      await page.locator('#tagus-checkpoint').selectOption('2026-02-05T14:00:00Z');
       assert.deepEqual(storyRequests, []);
       await page.evaluate(() => {
         const map = window.tagusMap;
@@ -617,6 +653,23 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
           return original.call(this, frame);
         };
       });
+      await enterTagus(page);
+      await waitForText(page, '#tagus-water-changes', '+183.71');
+      await page.waitForFunction(() => window.storyMapFrames.at(-1)?.id === 'tagus-water-study-downstream' &&
+        window.storyMapFrames.at(-1).canvas);
+      assert.equal(storyRequests.filter(path => path.endsWith('/manifest.json')).length, 1);
+      const initialRasters = storyRequests.filter(path => path.endsWith('.png'));
+      assert.equal(initialRasters.length, 3, 'loads the selected pair and its mask');
+      assert.ok(initialRasters.every(path => path.includes('/downstream/')));
+
+      await openFloodReplay(page);
+      const requestCount = storyRequests.length;
+      const known = page.getByRole('button', { name: 'Known at the time', exact: true });
+      await known.click();
+      await page.locator('#tagus-checkpoint').selectOption('2026-02-05T14:00:00Z');
+      assert.equal(storyRequests.length, requestCount);
+      assert.ok(await page.locator('#tagus-water-site').isHidden());
+      assert.notEqual(await page.evaluate(() => window.storyMapFrames.at(-1)?.id), 'tagus-water-study-downstream');
 
       await page.locator('.tagus-evidence-nav [data-evidence="story"]').click();
       const story = page.locator('#tagus-evidence-story');
@@ -627,10 +680,8 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
       const readings = story.locator('#tagus-story-readings');
       await figure.waitFor();
       assert.ok(await page.locator('#tagus-replay-clock').isHidden());
-      assert.equal(storyRequests.filter(path => path.endsWith('/manifest.json')).length, 1);
-      const initialRasters = storyRequests.filter(path => path.endsWith('.png'));
-      assert.equal(initialRasters.length, 3, 'loads the displayed pair and its mask');
-      assert.ok(initialRasters.every(path => path.includes('/downstream/')));
+      const detailedRasters = new Set(storyRequests.slice(requestCount).filter(path => path.endsWith('.png')));
+      assert.ok([...detailedRasters].every(path => initialRasters.includes(path)));
       assert.equal(await story.locator('#tagus-story-table tbody tr').count(), 38);
       assert.match(await caption.textContent(), /Before.*15 Jan 2026.*After.*8 Feb 2026.*dates only/);
       assert.match(await readings.textContent(), /Newly detected water181\.6 km²/);
@@ -680,6 +731,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
     });
     try {
       const { page, pageErrors } = await openTagus(context);
+      await openFloodReplay(page);
       const placePicker = page.locator('#tagus-local-place');
       const focus = page.locator('#tagus-local-focus');
       const status = page.locator('#tagus-local-status');
@@ -754,7 +806,6 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
     });
     try {
       const { page, pageErrors } = await openTagus(context);
-      await page.locator('#tagus h1').waitFor();
       await page.locator('#tagus-native-timeline').waitFor();
       assert.ok(await page.evaluate(() => {
         const at = selector => document.querySelector(selector).getBoundingClientRect();
@@ -766,6 +817,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
         return map.width === innerWidth && map.top >= toolbar.bottom && timeline.top >= map.bottom &&
           caseBoard.top >= timeline.bottom && sourceBoard.top >= caseBoard.bottom;
       }), 'the supplied mobile shell orders the toolbar, full-width map, timeline and case panels');
+      await openFloodReplay(page);
       for (const [view, region] of [
         ['station', '#tagus-observations'], ['flows', '#tagus-flow-readings'],
         ['satellite', '#tagus-imagery'], ['story', '#tagus-story-figure'], ['events', '#tagus-events'],
@@ -819,6 +871,7 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
         try {
           await page.waitForFunction(() => !!window.dam);
           assert.ok(await page.locator('#tagus').isHidden());
+          assert.ok(await page.locator('#tagus-water-site').isHidden());
           if (route === '') {
             await page.waitForFunction(() => window.__damReady === 1);
             // The former idle timer narrowed the map 2.2 seconds after startup.
@@ -842,13 +895,10 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
             }
 
             await enterTagus(page);
-            await page.locator('#tagus h1').waitFor();
-            await page.waitForFunction(() =>
-              document.querySelectorAll('#tagus-pins button[data-asset]:not([hidden])').length === 6);
             assert.equal(new URL(page.url()).hash, '#tagus');
 
-            await page.getByRole('button', { name: 'Close Tagus view' }).click();
-            await page.locator('#tagus').waitFor({ state: 'hidden' });
+            await page.locator('#tagus-water-site').getByRole('button', { name: 'Close site' }).click();
+            await page.locator('#tagus-water-site').waitFor({ state: 'hidden' });
             assert.ok(await page.locator('#tagus-native-timeline').isHidden());
             assert.ok(await page.locator('#europe-timeline').isVisible());
             assert.equal(new URL(page.url()).hash, '');
@@ -863,10 +913,10 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
             assert.equal(await tagus.getAttribute('aria-pressed'), 'false');
             await page.locator('#q').fill('Tagus');
             await page.getByRole('button', { name: /Tagus–Tejo/ }).click();
-            assert.ok(await page.locator('#tagus').isHidden());
+            assert.ok(await page.locator('#tagus-water-site').isHidden());
             await tagus.waitFor();
             await tagus.press('Enter');
-            await page.locator('#tagus h1').waitFor();
+            await page.locator('#tagus-water-site').waitFor();
             await page.reload({ waitUntil: 'domcontentloaded' });
             await page.waitForFunction(() => location.hash === '');
             await waitForText(page, '#sum', 'All Europe');
@@ -891,10 +941,9 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
             await page.locator('#bOp').click();
             assert.equal(await picker.inputValue(), damValue);
             await enterTagus(page);
-            await page.locator('#tagus h1').waitFor();
             assert.equal(await page.locator('#bOp').getAttribute('aria-pressed'), 'false');
-            await page.getByRole('button', { name: 'Close Tagus view' }).click();
-            await page.locator('#tagus').waitFor({ state: 'hidden' });
+            await page.locator('#tagus-water-site').getByRole('button', { name: 'Close site' }).click();
+            await page.locator('#tagus-water-site').waitFor({ state: 'hidden' });
             assert.equal(await page.locator('#bOp').getAttribute('aria-pressed'), 'true');
             assert.ok(await page.locator('#op').isVisible());
             assert.equal(await picker.inputValue(), damValue);
@@ -917,10 +966,9 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
             await page.waitForFunction(() =>
               document.querySelector('#b2d')?.getAttribute('aria-pressed') === 'true');
             await enterTagus(page);
-            await page.locator('#tagus h1').waitFor();
             await page.waitForFunction(() => document.querySelector('#b3d')?.getAttribute('aria-pressed') === 'true');
-            await page.getByRole('button', { name: 'Close Tagus view' }).click();
-            await page.locator('#tagus').waitFor({ state: 'hidden' });
+            await page.locator('#tagus-water-site').getByRole('button', { name: 'Close site' }).click();
+            await page.locator('#tagus-water-site').waitFor({ state: 'hidden' });
             assert.equal(await page.locator('#b2d').getAttribute('aria-pressed'), 'true');
           }
           assert.deepEqual(pageErrors, [], route);

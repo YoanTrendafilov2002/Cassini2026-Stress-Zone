@@ -5,6 +5,7 @@ import { loadTagusRiverRoute, projectRiverTracks, riverMarkerTransform } from '.
 import { createTagusSitePopup } from './tagus-site-popup.mjs?v=case-boards-1';
 import { loadTagusArchive, mountTagus } from './tagus-view.mjs?v=case-boards-1';
 import { mountTagusNativeTimeline } from './tagus-native-timeline.mjs?v=native-shell-2';
+import { createTagusWaterStudy } from './tagus-water-study.mjs?v=1';
 
 const mapStyles = document.createElement('link');
 mapStyles.rel = 'stylesheet';
@@ -15,10 +16,16 @@ const app = document.querySelector('#app');
 const stage = document.querySelector('#stage');
 const panel = document.querySelector('#tagus');
 const leftBoards = document.querySelector('#tagus-left');
+const waterBoards = document.querySelector('#tagus-water-boards');
+const waterSite = document.querySelector('#tagus-water-site');
+const waterChanges = document.querySelector('#tagus-water-changes');
 const sensors = document.querySelector('#sens');
 const entry = document.querySelector('#bTagus');
 const nativeTimeline = mountTagusNativeTimeline(document.querySelector('#tagus-native-timeline'), {
-  onInput(value, kind) { mounted?.setTimeline(value, kind); },
+  onInput(value, kind) {
+    if (waterOverview) waterStudy.select(value);
+    else mounted?.setTimeline(value, kind);
+  },
   onPlay(kind) { mounted?.toggleTimeline(kind); },
 });
 
@@ -26,6 +33,8 @@ let active = false;
 let mounted = null;
 let loading = null;
 let previousHash = '';
+let waterOverview = false;
+let monitorWorkspace = false;
 let selectedAsset = 'cedillo';
 let displayedFrame = null;
 let pins = [];
@@ -69,26 +78,66 @@ const nativeLink = (view, product, label) =>
   `<button type="button" data-tagus-open="${view}" data-tagus-product="${product}">${label}</button>`;
 
 function showNativeBoards() {
-  leftBoards.innerHTML = `<section class="card src" id="tagus-sources">
-    <h3><span>Data</span><button class="x" type="button" data-hide="tagus-sources" aria-label="Hide data sources">–</button></h3>
-    <div class="srcm"><div class="sl">Copernicus <b>Sentinel-1</b> radar</div>
-    <div class="note">Sentinel-2 catalogue · ICEYE flood extent · CHT and APA station archives</div><div class="pass">
-    <div><span>Flood replay</span><b>1–8 Feb 2026</b><em>Gauge, release and event records</em></div>
-    <div><span>Radar story</span><b>38 scenes</b><em>November 2025–March 2026</em></div></div></div>
-    <div class="seg">${nativeLink('story', '', 'Radar story')}${nativeLink('flows', '', 'Station flows')}</div></section>
+  leftBoards.innerHTML = `<section class="card src" id="tagus-sources"></section>
     <section class="card key" id="tagus-key"><h3><span>Map key</span><button class="x" type="button" data-hide="tagus-key" aria-label="Hide map key">–</button></h3>
     <div class="lg"><div>◇ Dam</div><div>● River gauge</div><div>→ Downstream</div>
-    <div><i class="ramp" style="width:40px;display:inline-block"></i> Water occurrence</div></div></section>
-    <section class="card rep" id="tagus-checkpoints"><h3><span>February event</span><button class="x" type="button" data-hide="tagus-checkpoints" aria-label="Hide February event">–</button></h3>
-    <div class="head">Tagus flood · Spain to Portugal</div>
-    <div class="seg tagus-quick-actions">
-      <button type="button" data-tagus-date="2026-02-05T14:00:00Z">5 Feb · ANEPC notice</button>
-      <button type="button" data-tagus-date="2026-02-06T01:00:00Z">6 Feb · Almourol peak</button>
-      <button type="button" data-tagus-action="simulate">Try a release change</button>
-    </div></section>`;
+    <div><i class="ramp" style="width:40px;display:inline-block"></i> Water occurrence</div></div></section>`;
   leftBoards.prepend(releasePanel);
   leftBoards.hidden = false;
   window.dispatchEvent(new Event('tagus-boards-changed'));
+}
+
+const waterStudy = createTagusWaterStudy({
+  onSelection: renderWaterBoards,
+  onFrame(frame) { if (waterOverview) showMapFrame(frame); },
+});
+const waterLegend = [['Water now', '#40e6cc'], ['New water (≥3 dB)', '#9effed'],
+  ['Water lost (≥3 dB)', '#2a8f8a'], ['Wet before', '#1a5c5e']];
+let waterBoardKey = '';
+
+function renderWaterBoards(snapshot) {
+  if (!active || !waterOverview) return;
+  const { dates = [], areas = [], selected = [], radar, water, status, mapStatus, gridSpacingMetres } = snapshot;
+  const { renderSite, renderChanges, renderSources } = window.caseWaterBoards;
+  const key = JSON.stringify([dates.length, selected, radar, water, status]);
+  if (key !== waterBoardKey) {
+    waterBoardKey = key;
+    const fields = { dates, areas, selected };
+    const ready = dates.length > 0;
+    renderSite(waterSite, {
+      ...fields,
+      id: waterSite.id, title: 'Site · real Sentinel-1', name: 'Lower Tagus', nameHeading: true,
+      chartId: 'tagus-water-chart', chartLabel: 'Sentinel-1 water area on the lower Tagus over time',
+      onClose: closeTagus, onDate: waterStudy.select,
+      note: ready ? undefined : status === 'error' ? 'The Sentinel-1 catalogue could not be loaded.' : 'Loading archived radar scenes…',
+      controls: ready ? [
+        { id: 'tagus-water-radar', label: 'Radar', pressed: radar, onClick: () => waterStudy.setRadar(!radar) },
+        { id: 'tagus-water-mask', label: 'Water', pressed: water, onClick: () => waterStudy.setWater(!water) },
+        { id: 'tagus-water-all', label: `All ${dates.length} dates`, onClick: waterStudy.selectAll },
+      ] : status === 'error' ? [{ id: 'tagus-water-retry', label: 'Retry', onClick: waterStudy.activate }] : [],
+      legend: ready && water ? waterLegend : [],
+      extra: `<p class="note" id="tagus-water-map-status" role="status" hidden></p>
+        <div class="seg"><button type="button" id="tagus-water-replay" ${mounted ? '' : 'disabled'}>Flood replay</button></div>`,
+    });
+    renderChanges(waterChanges, {
+      ...fields, id: waterChanges.id, title: 'Changes · Tagus', sensor: 'Sentinel-1',
+      extra: ready ? '<p class="note tagus-water-footprint">Areas cover the archived lower Tagus footprint.</p>' : '',
+    });
+    renderSources(document.querySelector('#tagus-sources'), {
+      ...fields, id: 'tagus-sources', title: 'Data · Tagus', sensor: 'Sentinel-1', product: 'radar',
+      description: ready ? `${dates.length} archived VV scenes · ${gridSpacingMetres} m mapped grid` : 'Archived Sentinel-1 VV scenes',
+      details: `<dl><dt>Archive</dt><dd><a href="data/tagus/story/manifest.json" target="_blank" rel="noopener">Scene dates, thresholds and water areas</a></dd>
+        <dt>Scene timing</dt><dd>Acquisition dates. Public availability unverified.</dd>
+        <dt>Water changes</dt><dd>Mapped gains and losses require a backscatter change of at least 3 dB.</dd>
+        <dt>Buildings</dt><dd>Overture Maps</dd><dt>Gauges and releases</dt><dd>CHT, APA and +ATLANTIC archives</dd>
+        <dt>Other satellite sources</dt><dd>Sentinel-2 catalogue, Copernicus GFM and ICEYE flood mapping</dd></dl>`,
+      extra: `<div class="seg">${nativeLink('story', '', 'Radar story')}${nativeLink('flows', '', 'Station flows')}</div>`,
+    });
+    nativeTimeline.set(waterStudy.timelineState());
+  }
+  const statusLabel = waterSite.querySelector('#tagus-water-map-status');
+  statusLabel.textContent = mapStatus === 'error' ? 'This radar image could not be loaded. Select another date to retry.' : '';
+  statusLabel.hidden = !statusLabel.textContent;
 }
 
 function showCaseSensors() {
@@ -100,17 +149,18 @@ function showCaseSensors() {
 function handleCaseShortcut(event) {
   const button = event.target.closest('button');
   if (!button || !mounted) return;
-  const { tagusOpen: view, tagusProduct: product, tagusDate: date, tagusAction: action } = button.dataset;
-  if (view) {
-    mounted.openEvidence(view, product);
-    sensors.closest('.menu').classList.remove('open');
-    document.querySelector('#smT').setAttribute('aria-expanded', 'false');
-  } else if (date) mounted.openCheckpoint(date);
-  else if (action === 'simulate') mounted.openEventActions();
+  const { tagusOpen: view, tagusProduct: product } = button.dataset;
+  if (!view) return;
+  openReplayEvidence(view, product);
+  sensors.closest('.menu').classList.remove('open');
+  document.querySelector('#smT').setAttribute('aria-expanded', 'false');
 }
 
 leftBoards.addEventListener('click', handleCaseShortcut);
 sensors.addEventListener('click', handleCaseShortcut);
+waterSite.addEventListener('click', event => {
+  if (event.target.id === 'tagus-water-replay') openReplayEvidence('station');
+});
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function svgNode(tag, attributes = {}) {
@@ -166,6 +216,48 @@ function closeTagus() {
   url.hash = previousHash;
   history.replaceState(history.state, '', url);
   hideTagus();
+}
+
+function showMapFrame(frame) {
+  const contextualChange = displayedFrame?.storyLabel !== frame?.storyLabel;
+  displayedFrame = frame;
+  if (contextualChange) updateFlowDisplay();
+  if (active && mapReady) window.tagusMap.showFrame(frame);
+}
+
+function setWaterOverview(enabled) {
+  if (waterOverview === enabled) return;
+  waterOverview = enabled;
+  waterBoards.hidden = !enabled;
+  panel.hidden = enabled;
+  if (enabled) {
+    waterBoardKey = '';
+    mounted?.pauseStory();
+    waterStudy.activate();
+  } else {
+    waterStudy.deactivate();
+    nativeTimeline.hide();
+  }
+  showMapFrame(null);
+  refreshPinPlacement();
+}
+
+function openReplayEvidence(view, product) {
+  if (!active) return;
+  const fromOverview = waterOverview;
+  monitorWorkspace = true;
+  setWaterOverview(false);
+  mounted?.openEvidence(view, product);
+  if (fromOverview) fitMap();
+}
+
+function openWaterOverview() {
+  monitorWorkspace = false;
+  setWaterOverview(true);
+  if (mounted) mounted.switchTab('replay');
+  else changeTab('replay');
+  mounted?.pauseStory();
+  fitMap();
 }
 
 function focusCaseViewport() {
@@ -440,7 +532,9 @@ function showObserved(summary) {
 function fitMap() {
   if (active && mounted && mapReady) {
     resetReleaseReach();
-    window.tagusMap.fit(corridorExtent);
+    const waterfront = waterOverview ? mounted.settlements.find(({ id }) => id === 'abrantes') : null;
+    if (waterfront) window.tagusMap.fitWaterfront(waterfront);
+    else window.tagusMap.fit(corridorExtent);
     focusCaseViewport();
   }
 }
@@ -469,7 +563,8 @@ function afterMapReady() {
   if (!active || !mounted || !map || mapReady) return;
   mapReady = true;
   showCaseSensors();
-  map.enter(corridorExtent, mounted.settlements);
+  map.enter(corridorExtent);
+  if (waterOverview) fitMap();
   mounted.setDetailReady();
   detailButton.hidden = mounted.settlements.length === 0;
   map.showFrame(displayedFrame);
@@ -619,10 +714,13 @@ async function showTagus() {
     }));
   }
   active = true;
-  updateCaseModes();
   app.classList.add('tagus-active');
-  if (entering) showNativeBoards();
-  panel.hidden = false;
+  if (entering) {
+    showNativeBoards();
+    openWaterOverview();
+  }
+  updateCaseModes();
+  panel.hidden = waterOverview;
   entry.setAttribute('aria-pressed', 'true');
   pinLayer.hidden = false;
   schedulePinPlacement();
@@ -638,7 +736,7 @@ async function showTagus() {
         changeTab,
         showScenario,
         scenarioPlaybackChanged,
-        showTimeline: state => { if (active) nativeTimeline.set(state); },
+        showTimeline: state => { if (active && !waterOverview) nativeTimeline.set(state); },
         simulationContextChanged(context) {
           simulationContext = context;
           refreshSitePopup();
@@ -651,12 +749,7 @@ async function showTagus() {
           focusCaseViewport();
           return result;
         },
-        showFrame(frame) {
-          const contextualChange = displayedFrame?.storyLabel !== frame?.storyLabel;
-          displayedFrame = frame;
-          if (contextualChange) updateFlowDisplay();
-          if (active && mapReady) window.tagusMap.showFrame(frame);
-        },
+        showFrame(frame) { if (!waterOverview) showMapFrame(frame); },
         fit: fitMap,
         fitFrame(bounds) {
           if (active && mapReady) {
@@ -667,9 +760,20 @@ async function showTagus() {
         },
         close: closeTagus,
       }, detail);
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'btn';
+      back.id = 'tagus-back-to-imagery';
+      back.textContent = 'Back to imagery';
+      back.addEventListener('click', () => {
+        openWaterOverview();
+        waterSite.querySelector('#tagus-water-replay')?.focus({ preventScroll: true });
+      });
+      panel.prepend(back);
       createPins(archive, riverRoute);
       prepareSimpleRelease(riverRoute);
       if (requestedTab === 'simulate') mounted.switchTab(requestedTab);
+      if (waterSite.querySelector('#tagus-water-replay')) waterSite.querySelector('#tagus-water-replay').disabled = false;
       afterMapReady();
     }).catch(error => {
       panel.textContent = 'Could not load the Tagus archive. ' + error.message;
@@ -678,6 +782,7 @@ async function showTagus() {
       retry.textContent = 'Retry';
       retry.addEventListener('click', showTagus);
       panel.append(retry);
+      if (waterSite.querySelector('#tagus-water-replay')) waterSite.querySelector('#tagus-water-replay').disabled = false;
     }).finally(() => { loading = null; });
   } else {
     mounted?.publishTimeline();
@@ -689,6 +794,9 @@ function hideTagus() {
   if (!active) return;
   mounted?.pauseScenario?.();
   mounted?.pauseStory?.();
+  waterStudy.deactivate();
+  waterOverview = false;
+  waterBoards.hidden = true;
   active = false;
   app.classList.remove('tagus-active');
   panel.hidden = true;
@@ -731,8 +839,12 @@ for (const { button, tab } of caseModes) {
   button.addEventListener('click', event => {
     if (!active) return;
     event.stopImmediatePropagation();
-    if (mounted) mounted.switchTab(tab);
-    else changeTab(tab);
+    if (tab === 'replay' && !monitorWorkspace) openWaterOverview();
+    else {
+      setWaterOverview(false);
+      if (mounted) mounted.switchTab(tab);
+      else changeTab(tab);
+    }
   }, { capture: true });
 }
 window.addEventListener('hashchange', syncRoute);

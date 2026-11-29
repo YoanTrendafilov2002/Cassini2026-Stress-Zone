@@ -123,6 +123,10 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .site .ctl button{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid #ffffff26;background:transparent;font-size:12px}
 .site .ctl button[aria-pressed=true]{color:var(--teal);box-shadow:inset 0 -2px 0 var(--teal)}
 .site svg{display:block;width:100%;height:110px;cursor:pointer}
+.case-water-name{margin:0}
+.case-water-note{margin:4px 0;font-size:13px}
+.case-water-legend{grid-template-columns:1fr 1fr}
+.case-water-chart circle[tabindex]:focus-visible{stroke:var(--ink);stroke-width:2}
 #tl{position:absolute;z-index:4;left:0;right:0;bottom:0;padding:8px 16px 8px;background:linear-gradient(#0000,#000e 35%)}
 .tlh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px}
 .seg{display:flex;gap:4px;flex-wrap:wrap}
@@ -160,7 +164,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
   .hint{display:none}
 }
 </style>
-<link rel="stylesheet" href="tagus.css?v=case-boards-1">
+<link rel="stylesheet" href="tagus.css?v=water-study-1">
 <link rel="stylesheet" href="ruse-release.css?v=2">
 </head>
 <body>
@@ -183,7 +187,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
     <div class="tg" role="group" aria-label="Mode"><button id="bMon" aria-pressed="true">Monitor</button><button id="bOp" aria-pressed="false">Dam operator</button></div>
     <button class="btn" id="bRuse" aria-controls="site ruse-release" aria-pressed="false">Ruse–Giurgiu Case Study</button>
     <div class="menu" id="caseMenu"><button class="btn" id="caseMenuButton" aria-expanded="false" aria-controls="cases">Other cases</button>
-      <div class="pop" id="cases"><button class="btn" id="bTagus" aria-controls="tagus" aria-pressed="false">Tagus Case Study</button><button class="btn" id="bKakCase">Kakhovka Case Study</button></div>
+      <div class="pop" id="cases"><button class="btn" id="bTagus" aria-controls="tagus-water-boards tagus" aria-pressed="false">Tagus Case Study</button><button class="btn" id="bKakCase">Kakhovka Case Study</button></div>
     </div>
     <div class="menu" id="smenu"><button class="btn" id="smT" aria-expanded="false" aria-controls="smPop">Sensors</button><div class="pop sens" id="sens"></div></div>
     <div class="menu" id="lmenu"><button class="btn ico" id="lmT" aria-expanded="false" aria-controls="lay" aria-label="Layers"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2 1.5 5.5 8 9l6.5-3.5z"/><path d="M1.5 8.5 8 12l6.5-3.5"/><path d="M1.5 11.2 8 14.7l6.5-3.5" opacity=".6"/></svg>Layers</button><div class="pop lay" id="lay"></div></div>
@@ -205,6 +209,10 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
     <section class="card det" id="det" hidden></section>
     <section class="card sum" id="sum"></section>
     <section class="card al" id="al"></section>
+    <div id="tagus-water-boards" hidden>
+      <section class="card site" id="tagus-water-site"></section>
+      <section class="card sum" id="tagus-water-changes"></section>
+    </div>
     <section id="tagus" aria-label="Tagus operator review" hidden></section>
   </div>
 
@@ -225,6 +233,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 <script src="vendor/LineSegmentsGeometry.js"></script>
 <script src="vendor/LineMaterial.js"></script>
 <script src="vendor/LineSegments2.js"></script>
+<script src="case-water-boards.js?v=1"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -254,7 +263,7 @@ const loadImg=url=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(
 
 // boards that can be hidden
 const BOARDS=[['op','Dam operator console'],['src','Data sources'],['rep','Opening report'],['key','Map key'],['site','Site panel'],['det','Selection details'],['sum','Change summary'],['al','Alerts'],['tl','Timeline']];
-const TAGUS_BOARDS=[['tagus-release','Dam release scenario'],['tagus-sources','Data sources'],['tagus-key','Map key'],['tagus-checkpoints','February event'],['tagus','Tagus workspace'],['tl','Timeline']];
+const TAGUS_BOARDS=[['tagus-release','Dam release scenario'],['tagus-sources','Data sources'],['tagus-key','Map key'],['tagus-water-site','Site panel'],['tagus-water-changes','Change summary'],['tagus','Tagus workspace'],['tl','Timeline']];
 let hiddenB=new Set(store.get('damHidden',[]));
 function applyBoards(){for(const [id] of [...BOARDS,...TAGUS_BOARDS])$(id)?.classList.toggle('off',hiddenB.has(id));store.set('damHidden',[...hiddenB]);
   const boards=app.classList.contains('tagus-active')?TAGUS_BOARDS:BOARDS;
@@ -1030,15 +1039,12 @@ function renderCaseSources() {
   const host = $('src');
   const detailsOpen = host.querySelector('details')?.open ? ' open' : '';
   if (sel?.type === 'site') {
-    const dates = siteDates();
-    const range = dates.length > 1 ? [[dates[0], 'First selected'], [dates.at(-1), 'Last selected']] :
-      [[dates[0], 'Selected scene']];
-    host.innerHTML = H3('src','Data · Ruse–Giurgiu') + `<div class="srcm">
-      <div class="sl">Copernicus <b>Sentinel-2</b> optical</div>
-      <div class="note">${RM.dates.length} archived water masks · ${RM.res} m mapped grid</div>
-      <div class="pass">${range.map(([i, label]) => `<div><span>${label}</span><b>${i === undefined ? 'None' : fmtD(RM.dates[i])}</b></div>`).join('')}</div></div>
-      <details${detailsOpen}><summary>Other sources</summary><dl><dt>Water occurrence</dt><dd>JRC Global Surface Water</dd><dt>Buildings</dt><dd>Overture Maps</dd>
-      <dt>Archive</dt><dd><a href="data/ruse/meta.json" target="_blank" rel="noopener" style="color:var(--blue)">Scene dates and water areas</a></dd></dl></details>`;
+    window.caseWaterBoards.renderSources(host, {
+      id: 'src', title: 'Data · Ruse–Giurgiu', sensor: 'Sentinel-2', product: 'optical',
+      description: `${RM.dates.length} archived water masks · ${RM.res} m mapped grid`, dates: RM.dates, selected: siteDates(),
+      details: `<dl><dt>Water occurrence</dt><dd>JRC Global Surface Water</dd><dt>Buildings</dt><dd>Overture Maps</dd>
+        <dt>Archive</dt><dd><a href="data/ruse/meta.json" target="_blank" rel="noopener" style="color:var(--blue)">Scene dates and water areas</a></dd></dl>`,
+    });
     return true;
   }
   if (sel?.type !== 'kak') return false;
@@ -1067,25 +1073,11 @@ const caseKpi = (value, label) => `<div><b>${value}</b><span>${label}</span></di
 function renderCaseChanges() {
   const host = $('sum');
   if (sel?.type === 'site') {
-    const dates = siteDates();
-    const first = dates[0], latest = dates.at(-1);
-    const title = H3('sum','Changes · Ruse–Giurgiu');
-    if (first === undefined) {
-      host.innerHTML = title + '<div class="note">No archived Ruse–Giurgiu Sentinel-2 scenes selected. Choose a date in the site chart.</div>';
-      return true;
-    }
-    if (first === latest) {
-      host.innerHTML = title + `<div class="kpis">${caseKpi(RM.area[latest].toFixed(2), 'Water area (km²)')}</div>
-        <div class="row"><span>Scene</span><b>${fmtD(RM.dates[latest])}</b></div>
-        <div class="note">Select two dates to compare water area.</div>`;
-      return true;
-    }
-    const delta = RM.area[latest] - RM.area[first];
-    const magnitude = Math.abs(delta).toFixed(2);
-    const deltaLabel = `${magnitude === '0.00' ? '' : delta < 0 ? '−' : '+'}${magnitude}`;
-    host.innerHTML = title + `<div class="kpis">${caseKpi(RM.area[first].toFixed(2), 'First area (km²)')}${caseKpi(RM.area[latest].toFixed(2), 'Last area (km²)')}${caseKpi(deltaLabel, 'Net change (km²)')}</div>
-      <div class="row"><span>Compared scenes</span><b>${fmtDs(RM.dates[first])} to ${fmtD(RM.dates[latest])}</b></div>
-      <div class="note">First and last of ${dates.length} selected Sentinel-2 scenes.</div>`;
+    const selected = siteDates();
+    window.caseWaterBoards.renderChanges(host, {
+      id: 'sum', title: 'Changes · Ruse–Giurgiu', dates: RM.dates, areas: RM.area, selected, sensor: 'Sentinel-2',
+      note: selected.length ? undefined : 'No archived Ruse–Giurgiu Sentinel-2 scenes selected. Choose a date in the site chart.',
+    });
     return true;
   }
   if (sel?.type !== 'kak') return false;
@@ -1134,19 +1126,37 @@ function renderDet(){const el=$('det');if(!sel||sel.type==='site'||sel.type==='k
     if($('goSite'))$('goSite').onclick=selectSite}
   $('detX').onclick=()=>select(null)}
 let playT=null;
-function renderSite(){const el=$('site');if(sel&&sel.type==='kak'){el.hidden=false;return renderKak(el)}if(!sel||sel.type!=='site'){el.hidden=true;return}el.hidden=false;const ds=siteDates(),cols=colOfA();
-  const n=RM.area.length,mn=Math.min(...RM.area),mx=Math.max(...RM.area),W=320,H=110,px=i=>8+i/(n-1)*(W-16),py=v=>H-16-(v-mn)/(mx-mn)*(H-32);
-  const aiOf=i=>ruseAcq[i].i;
-  const chart=`<svg id="sc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sentinel-2 water area at Ruse over time"><path d="${RM.area.map((v,i)=>(i?'L':'M')+px(i).toFixed(1)+' '+py(v).toFixed(1)).join('')}" fill="none" stroke="#33d6c2" stroke-width="1.6"/>${RM.area.map((v,i)=>{const c=cols[aiOf(i)];return `<circle data-i="${i}" cx="${px(i)}" cy="${py(v)}" r="${c?4.5:2.6}" fill="${c||'#e9eef6'}"/>`}).join('')}<text x="8" y="11" font-size="10" fill="#8d96a5">${mx.toFixed(1)} km²</text><text x="8" y="${H-3}" font-size="10" fill="#8d96a5">${mn.toFixed(1)} km² · ${RM.dates[0].slice(5)} to ${RM.dates[n-1].slice(5)}</text></svg>`;
-  const a=ds[0],b=ds[ds.length-1];const msg=ds.length>1?`Comparing ${RM.dates[a]} with ${RM.dates[b]}: ${RM.area[b]-RM.area[a]>=0?'+':'−'}${Math.abs(RM.area[b]-RM.area[a]).toFixed(2)} km² of water. `:ds.length===1?`${RM.dates[a]}: ${RM.area[a].toFixed(2)} km² of water${a>0?`, ${RM.area[a]-RM.area[a-1]>=0?'+':'−'}${Math.abs(RM.area[a]-RM.area[a-1]).toFixed(2)} km² since ${RM.dates[a-1]}`:''}.`:'No Ruse date selected: the gradient shows how often each pixel was wet across all 26 dates.';
-  el.innerHTML=H3('site','Site · real Sentinel-2',`<button class="x" id="siteX" aria-label="Close site" title="Close site">×</button>`)+`<span class="big">${esc(site.name)}</span>
-  ${chart}<p style="margin:4px 0;font-size:13px">${msg}</p>
-  <div class="ctl"><button id="sRGB" aria-pressed="${site.showRGB}">True colour</button><button id="sMask" aria-pressed="${site.showMask}">Water</button><button id="sAll">All 26 dates</button></div>
-  <div class="lg" style="grid-template-columns:1fr 1fr;display:grid"><div><i class="dot" style="background:#40e6cc"></i>Water now</div><div><i class="dot" style="background:#9effed"></i>New water</div><div><i class="dot" style="background:#2a8f8a"></i>Dried</div><div><i class="dot" style="background:#1a5c5e"></i>Wet before</div></div>`;
-  $('siteX').onclick=()=>select(null);
-  $('sc').addEventListener('click',e=>{const c=e.target.closest('circle');if(!c)return;const ai=aiOf(+c.dataset.i);if(e.shiftKey||e.ctrlKey||e.metaKey){if(selA.has(ai)&&selA.size>1)selA.delete(ai);else selA.add(ai)}else selA=new Set([ai]);quick='';changeSel()});
-  $('sRGB').onclick=()=>{site.showRGB=!site.showRGB;renderSite();drawSite()};$('sMask').onclick=()=>{site.showMask=!site.showMask;renderSite();drawSite()};
-  $('sAll').onclick=()=>{selA=new Set(ruseAcq.map(a=>a.i));quick='';changeSel()};
+function renderSite() {
+  const host = $('site');
+  if (sel?.type === 'kak') {
+    host.hidden = false;
+    return renderKak(host);
+  }
+  host.hidden = sel?.type !== 'site';
+  if (host.hidden) return;
+  const selected = siteDates();
+  const colors = colOfA();
+  window.caseWaterBoards.renderSite(host, {
+    id: 'site', title: 'Site · real Sentinel-2', name: site.name, chartId: 'sc', closeId: 'siteX',
+    chartLabel: 'Sentinel-2 water area at Ruse over time', dates: RM.dates, areas: RM.area, selected,
+    colors: ruseAcq.map(acquisition => colors[acquisition.i]),
+    note: selected.length ? undefined : 'No Ruse date selected: the gradient shows how often each pixel was wet across all 26 dates.',
+    onClose: () => select(null),
+    onDate(index, additive) {
+      const acquisition = ruseAcq[index].i;
+      if (!additive) selA = new Set([acquisition]);
+      else if (selA.has(acquisition) && selA.size > 1) selA.delete(acquisition);
+      else selA.add(acquisition);
+      quick = '';
+      changeSel();
+    },
+    controls: [
+      { id: 'sRGB', label: 'True colour', pressed: site.showRGB, onClick() { site.showRGB = !site.showRGB; renderSite(); drawSite(); } },
+      { id: 'sMask', label: 'Water', pressed: site.showMask, onClick() { site.showMask = !site.showMask; renderSite(); drawSite(); } },
+      { id: 'sAll', label: `All ${RM.dates.length} dates`, onClick() { selA = new Set(ruseAcq.map(a => a.i)); quick = ''; changeSel(); } },
+    ],
+    legend: [['Water now', '#40e6cc'], ['New water', '#9effed'], ['Dried', '#2a8f8a'], ['Wet before', '#1a5c5e']],
+  });
 }
 function renderAl(){const L=[...selA].sort((a,b)=>b-a)[0];const ws=[];D.forEach((d,i)=>{if(d.case||!d.ds)return;const w=damWarn(i,L);if(w&&/level|area/i.test(w.type))ws.push([i,w])});ws.sort((a,b)=>b[1].mag-a[1].mag);
   dal.fill(0);ws.forEach(([i])=>dal[i]=1);D.forEach((d,i)=>{if(d.case)dal[i]=1});dg.attributes.aA.needsUpdate=true;
@@ -1323,7 +1333,8 @@ function caseViewport(leftVisible,rightVisible) {
   };
 }
 function tagusViewport() {
-  return caseViewport([...$('tagus-left').children].some(board=>board.getClientRects().length),!!$('tagus').getClientRects().length);
+  const boardsVisible = host => [...$(host).children].some(board => board.getClientRects().length);
+  return caseViewport(boardsVisible('tagus-left'), boardsVisible('tagus-water-boards') || !!$('tagus').getClientRects().length);
 }
 
 function ruseViewport() {
@@ -1379,7 +1390,7 @@ function fitTagusTown(place) {
   fitRiverExtent([[lon-dx,lat-dy],[lon+dx,lat+dy]],tagusViewport(),true);
 }
 window.tagusMap = {
-  enter(assets,settlements=[]) {
+  enter(assets) {
     if (!tagusView) {
       tagusView={layers,sel,is2d,target:ctl.target.clone(),camera:cam.position.clone(),imageLayer:null};
       layers={...layers,water:1,s2:1,rivers:1,basins:0,dams:0,changes:0,cities:0,buildings:1};
@@ -1390,12 +1401,16 @@ window.tagusMap = {
       renderLay();
       showTagusTerrain(true);
       ensureTagusTerrain();
-      const overviewPlace=settlements.find(place=>place.id==='abrantes');
-      if (overviewPlace) ensureTagusBuildings(overviewPlace).catch(()=>{});
     }
     fitTagus(assets);
   },
   fit:fitTagus,
+  fitWaterfront(place) {
+    tagusFocusRequest++;
+    const [west,south,east,north]=place.bounds;
+    fitRiverExtent([[west,south],[east,north]],tagusViewport(),true);
+    ensureTagusBuildings(place).catch(()=>{});
+  },
   viewport:tagusViewport,
   fitReleaseReach(route) { showReleaseReach('tagus',route,tagusViewport); },
   clearReleaseReach() { hideReleaseReach('tagus'); },
@@ -1528,6 +1543,6 @@ resize();
 }
 }
 </script>
-<script type="module" src="tagus-app.mjs?v=release-studies-1"></script>
+<script type="module" src="tagus-app.mjs?v=water-study-1"></script>
 </body>
 </html>

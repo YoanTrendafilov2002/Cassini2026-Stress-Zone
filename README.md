@@ -17,7 +17,7 @@ Open [the Europe map](http://127.0.0.1:8000/) and select **Ruse–Giurgiu Case S
 ## Demo
 
 - **Ruse–Giurgiu** combines archived Sentinel-2 scenes and a 3D waterfront with a release scenario from Iron Gate II to Giurgiu. [Routing fit](docs/ruse-release-calibration.md) · [Mapped reach](docs/ruse-release-route.md)
-- **Tagus** pairs a release scenario from Cedillo to Almourol with the February 2026 flood archive. In **Monitor**, use the timeline, Sentinel-1 imagery, and station readings to review the event. [Satellite sources](docs/tagus-story.md) · [3D buildings](docs/tagus-buildings.md) · [Terrain](docs/tagus-terrain.md)
+- **Tagus** pairs a release scenario from Cedillo to Almourol with a 19-date Sentinel-1 water-area chart. Open **Flood replay** for the dated gauge, release, and event archive. [Satellite sources](docs/tagus-story.md) · [3D buildings](docs/tagus-buildings.md) · [Terrain](docs/tagus-terrain.md)
 - **Dam operator** on the Tagus lets you compare more than one release. Choose a preset or use **Detailed** to edit the dams, then play back the scenario. [Model and data](docs/tagus-model.md) · [River trace](docs/tagus-river-route.md)
 - The presentation starts in Europe and visits Kardzhali, Iron Gate, and Ruse. [Demo walkthrough](docs/tandam-demo.md)
 

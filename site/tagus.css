@@ -1,4 +1,4 @@
-#tagus[hidden], #tagus [hidden], #tagus-left[hidden], #tagus-native-timeline[hidden], #tagus-pins[hidden] { display: none !important; }
+#tagus[hidden], #tagus [hidden], #tagus-left[hidden], #tagus-water-boards[hidden], #tagus-native-timeline[hidden], #tagus-pins[hidden] { display: none !important; }
 
 #app.tagus-active {
   --tagus-line: var(--line);
@@ -9,16 +9,18 @@
   --tagus-downstream: var(--teal);
 }
 
-#app.tagus-active #colR > :not(#tagus) { display: none; }
+#app.tagus-active #colR > :not(#tagus, #tagus-water-boards) { display: none; }
 #app.tagus-active #colL > :not(#tagus-left) { display: none; }
 #app.tagus-active #europe-timeline { display: none; }
 #bTagus { white-space: nowrap; }
 #bTagus[aria-pressed="true"] { background: rgba(51,214,194,.08); border-color: #33d6c255; color: var(--teal); box-shadow: inset 0 -2px 0 var(--teal); }
 
-#tagus, #tagus-left, #tagus-replay, #tagus-simulate { display: grid; align-content: start; gap: 10px; }
+#tagus, #tagus-left, #tagus-water-boards, #tagus-replay, #tagus-simulate { display: grid; align-content: start; gap: 10px; }
 #tagus { flex: none; }
-#tagus-checkpoints h3 { color: var(--chg); }
-.tagus-quick-actions { margin-top: 7px; }
+#tagus-water-changes h3 { color: var(--chg); }
+#tagus-water-site > .seg { margin-top: 8px; }
+.tagus-water-footprint { margin: 5px 0 0; }
+#tagus-back-to-imagery { justify-self: start; }
 .tagus-native-track { position: relative; min-height: 62px; }
 .tagus-native-ruler { position: absolute; inset: 0 12px; pointer-events: none; }
 .tagus-native-ruler::before { position: absolute; inset: 29px 0 auto; height: 1px; background: #d9dde3; content: ''; }

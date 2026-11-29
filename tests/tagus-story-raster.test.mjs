@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { storyPairStats, storyReferenceIndex, storySceneDates, storySceneIndex } from '../site/tagus-story-raster.mjs';
+import { renderStoryMap, storyPairStats, storyReferenceIndex, storySceneDates, storySceneIndex } from '../site/tagus-story-raster.mjs';
 
 const sceneLayer = dates => ({ scenes: dates.map(d => ({ d })) });
 const reservoir = sceneLayer(['2026-01-04', '2026-01-10', '2026-01-16', '2026-01-22', '2026-01-28', '2026-02-03']);
@@ -60,4 +60,26 @@ test('isolated interior water is removed and a missing reference leaves comparis
   });
   assert.equal(storyPairStats(layer, current, null, null, { ...options, currentThreshold: -25 }).now, 0);
   assert.equal(storyPairStats(layer, current, null, null, options).now, .01);
+});
+
+test('Tagus map colors qualifying changes and keeps dry and missing water-layer pixels transparent', () => {
+  let output;
+  const canvas = { getContext: () => ({
+    createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+    putImageData: image => { output = image.data; },
+  }) };
+  const current = raster(8, 1, [21, 21, 15, 0, 50, 20, 16, 15]);
+  const reference = raster(8, 1, [15, 16, 21, 40, 0, 0, 20, 15]);
+  const mask = raster(8, 1, [1, 1, 1, 1, 0, 1, 1, 1]);
+  const layer = { width: 8, height: 1, cell: .01 };
+  assert.equal(renderStoryMap(layer, current, reference, mask, { ...options, canvas }), canvas);
+  assert.deepEqual([...output], [
+    158, 255, 237, 255, 64, 230, 204, 255, 42, 143, 138, 255, 0, 0, 0, 0,
+    0, 0, 0, 0, 64, 230, 204, 255, 26, 92, 94, 255, 0, 0, 0, 0,
+  ]);
+  renderStoryMap(layer, current, null, null, { ...options, canvas, showRadar: true, showWater: false });
+  assert.equal(output[0], output[1]);
+  assert.equal(output[1], output[2]);
+  assert.equal(output[15], 0);
+  assert.equal(output[31], 255);
 });

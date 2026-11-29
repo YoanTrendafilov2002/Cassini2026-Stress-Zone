@@ -27,9 +27,14 @@ For a Tagus scenario with several dams or different release times, select **Dam 
 
 ## Read the imagery and observations
 
-- At **Ruse–Giurgiu**, click a date dot in the site chart. Shift-click a second date to compare Sentinel-2 water area. **Data** lists the imagery dates and **Changes** shows the difference in mapped water area. [Demo walkthrough](tandam-demo.md)
-- On the **Tagus**, select **Monitor** and use the bottom timeline or choose a checkpoint. Open **Station readings** or **Corridor flows** for archived observations. Choose **Sentinel-1 story** for before-and-after radar imagery. [Flood archive and source notes](tagus-model.md) · [Sentinel-1 method](tagus-story.md)
+- In either case, click a date dot in the **Site** chart. Shift-click a second dot to compare scenes. **Data** lists the selected dates and **Changes** shows the first and last mapped water areas and their difference. Use the arrow keys and Enter to select chart dates with a keyboard.
+- **Ruse–Giurgiu** uses Sentinel-2 optical scenes. **True colour** shows the optical image and **Water** toggles the classified layer. [Demo walkthrough](tandam-demo.md)
+- **Tagus** uses Sentinel-1 VV radar. **Radar** shows backscatter and **Water** toggles the classified layer. The map opens at Abrantes and the chart reports areas across the archived lower Tagus footprint. Open **Flood replay** for station readings, corridor flows, and the event log. Use **Sentinel-1 story** for the radar swipe and Spanish reservoir scenes. [Flood archive and source notes](tagus-model.md) · [Sentinel-1 method](tagus-story.md)
 - At **Kakhovka**, use the case chart or its date buttons. **Data** identifies the reservoir and downstream Sentinel-1 scenes. **Changes** shows the comparison for the selected scenes. [Demo walkthrough](tandam-demo.md)
+
+![Ruse–Giurgiu’s Sentinel-2 study with a date chart, water layer, and change summary](images/tandam-ruse-study.jpg)
+
+![Tagus’s Sentinel-1 study with the same boards and a 3D view of Abrantes](images/tandam-tagus-study.jpg)
 
 The Tagus radar swipe below compares 15 January and 8 February 2026. [Methodology paper](methodology-paper.md)
 
