@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tanDAM · EU dam change tracker</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Mono:wght@400;700&amp;display=swap">
+<link rel="preload" as="image" href="data/terrain-overview.jpg" fetchpriority="high">
+<link rel="preload" as="fetch" href="data/height.png" crossorigin>
+<link rel="preload" as="fetch" href="data/geo.json" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Mono:wght@400;700&amp;display=swap" media="print" onload="this.media='all'">
 <style>
 /* VOICE: an operations console for basin coordinators; quiet, exact, night-time
    IDEA: a graphite relief model of Europe where water glows by how often it is there, scrubbed by a satellite-pass timeline
@@ -158,15 +161,15 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 }
 </style>
 <link rel="stylesheet" href="tagus.css?v=case-boards-1">
-<link rel="stylesheet" href="ruse-release.css?v=1">
+<link rel="stylesheet" href="ruse-release.css?v=2">
 </head>
 <body>
 <div id="app">
   <div id="stage">
-    <div id="ruse-route-overlay" class="ruse-route-overlay" aria-label="Iron Gate II to Ruse–Giurgiu mapped river reach" hidden>
-      <div class="ruse-route-end" data-ruse-end="upstream"><i></i><b>Iron Gate II <small>· upstream</small></b></div>
-      <div class="ruse-route-end" data-ruse-end="downstream"><i></i><b>Ruse–Giurgiu <small>· downstream</small></b></div>
-      <div class="ruse-route-credit"><span>Modelled reach</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+    <div id="release-route-overlay" class="release-route-overlay" role="group" hidden>
+      <div class="release-route-end" data-release-end="upstream"><i></i><b><span></span> <small>· upstream</small></b></div>
+      <div class="release-route-end" data-release-end="downstream"><i></i><b><span></span> <small>· downstream</small></b></div>
+      <div class="release-route-credit"><span>Modelled reach</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
     </div>
   </div>
   <div id="labels"></div>
@@ -233,16 +236,30 @@ const hex2=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parse
 const lerpC=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 const rampAt=t=>{const s=Math.max(0,Math.min(1,t))*(RAMP.length-1),i=Math.min(RAMP.length-2,Math.floor(s));return lerpC(hex2(RAMP[i]),hex2(RAMP[i+1]),s-i)};
 const toHex=c=>'#'+c.map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');
-const decodeH=(url,off=1000)=>fetch(url).then(r=>r.blob()).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(bm=>{const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;const x=c.getContext('2d');x.drawImage(bm,0,0);const d=x.getImageData(0,0,bm.width,bm.height).data;const o=new Int16Array(bm.width*bm.height);for(let i=0;i<o.length;i++)o[i]=d[i*4]*256+d[i*4+1]-off;return{w:bm.width,h:bm.height,d:o}});
+async function decodeH(url,off=1000){
+  const response=await fetch(url);
+  if(!response.ok)throw new Error(`Could not load ${url} (${response.status})`);
+  const bitmap=await createImageBitmap(await response.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
+  const {width:w,height:h}=bitmap;
+  const canvas=document.createElement('canvas');
+  canvas.width=w;canvas.height=h;
+  const context=canvas.getContext('2d',{willReadFrequently:true});
+  try{context.drawImage(bitmap,0,0)}finally{bitmap.close()}
+  const pixels=context.getImageData(0,0,w,h).data;
+  const heights=new Int16Array(w*h);
+  for(let i=0;i<heights.length;i++)heights[i]=pixels[i*4]*256+pixels[i*4+1]-off;
+  return {w,h,d:heights};
+}
 const loadImg=url=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('image '+url));i.src=url});
 
 // boards that can be hidden
 const BOARDS=[['op','Dam operator console'],['src','Data sources'],['rep','Opening report'],['key','Map key'],['site','Site panel'],['det','Selection details'],['sum','Change summary'],['al','Alerts'],['tl','Timeline']];
-const TAGUS_BOARDS=[['tagus-sources','Data sources'],['tagus-key','Map key'],['tagus-checkpoints','February event'],['tagus','Tagus workspace'],['tl','Timeline']];
+const TAGUS_BOARDS=[['tagus-release','Dam release scenario'],['tagus-sources','Data sources'],['tagus-key','Map key'],['tagus-checkpoints','February event'],['tagus','Tagus workspace'],['tl','Timeline']];
 let hiddenB=new Set(store.get('damHidden',[]));
 function applyBoards(){for(const [id] of [...BOARDS,...TAGUS_BOARDS])$(id)?.classList.toggle('off',hiddenB.has(id));store.set('damHidden',[...hiddenB]);
   const boards=app.classList.contains('tagus-active')?TAGUS_BOARDS:BOARDS;
-  $('bmPop').innerHTML=boards.map(([id,n])=>`<label><input type="checkbox" data-b="${id}" ${hiddenB.has(id)?'':'checked'}>${n}</label>`).join('')+`<div class="note">Hidden boards stay hidden next time you open the page.</div>`}
+  $('bmPop').innerHTML=boards.map(([id,n])=>`<label><input type="checkbox" data-b="${id}" ${hiddenB.has(id)?'':'checked'}>${n}</label>`).join('')+`<div class="note">Hidden boards stay hidden next time you open the page.</div>`;
+  window.dispatchEvent(new Event('map-layout-changed'))}
 $('bmT').onclick=()=>{const o=$('bmenu').classList.toggle('open');$('bmT').setAttribute('aria-expanded',o)};
 function setCaseMenu(open){$('caseMenu').classList.toggle('open',open);$('caseMenuButton').setAttribute('aria-expanded',open)}
 $('caseMenuButton').onclick=()=>setCaseMenu(!$('caseMenu').classList.contains('open'));
@@ -255,8 +272,12 @@ const H3=(id,title,extra='')=>`<h3><span>${title}</span>${extra}<button class="x
 window.addEventListener('tagus-boards-changed',applyBoards);
 applyBoards();
 
-Promise.all([fetch('data/geo.json').then(r=>r.json()),decodeH('data/height.png'),loadImg('data/terrain.jpg'),fetch('data/ruse/meta.json').then(r=>r.json()),fetch('data/places.json').then(r=>r.json()),fetch('data/downstream.json').then(r=>r.json()),fetch('data/kak/meta.json').then(r=>r.json())])
-.then(a=>init(...a)).catch(e=>{$('load').textContent='Could not load the map data: '+e.message});
+Promise.all([fetch('data/geo.json').then(r=>r.json()),decodeH('data/height.png'),loadImg('data/terrain-overview.jpg'),fetch('data/ruse/meta.json').then(r=>r.json()),fetch('data/places.json').then(r=>r.json()),fetch('data/downstream.json').then(r=>r.json()),fetch('data/kak/meta.json').then(r=>r.json())])
+.then(a=>init(...a)).catch(error=>{
+  const status=$('load');
+  if(status)status.textContent='Could not load the map data: '+error.message;
+  else console.error(error);
+});
 
 function init(G,HM,TIMG,RM,PL,DS,KM){
 const MW=HM.w,MH=HM.h,HT=HM.d,SZ=1000,SX=1000*G.w/G.h,EX=.008;
@@ -270,19 +291,61 @@ const fmtLL=(u,v)=>{const [a,b]=ll(u,v);return `${a.toFixed(2)}°N ${Math.abs(b)
 
 // ---------- renderer and scene
 const stage=$('stage');
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0x0a0b0d);stage.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setClearColor(0x0a0b0d);stage.appendChild(renderer.domElement);
+let renderFrame=null;
+let mapWidth=0,mapHeight=0;
+function requestMapRender() {
+  if (renderFrame===null&&!document.hidden) renderFrame=requestAnimationFrame(renderMapFrame);
+}
 const scene=new THREE.Scene();
 const world=new THREE.Group();scene.add(world);
 const cam=new THREE.PerspectiveCamera(34,1,1,6000);
 const ctl=new THREE.MapControls(cam,renderer.domElement);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.maxPolarAngle=1.3;ctl.minDistance=.35;ctl.maxDistance=1700;ctl.screenSpacePanning=false;ctl.zoomSpeed=1.4;
+ctl.addEventListener('change',requestMapRender);
+document.addEventListener('visibilitychange',()=>{
+  if (!document.hidden) requestMapRender();
+  else if (renderFrame!==null) {
+    cancelAnimationFrame(renderFrame);
+    renderFrame=null;
+  }
+});
+window.addEventListener('map-layout-changed',requestMapRender);
 const home={t:new THREE.Vector3(X(.52),0,Z(.6)),p:new THREE.Vector3(X(.52)+30,760,Z(.6)+760)};
 cam.position.copy(home.p);ctl.target.copy(home.t);
 
-let texSrc=TIMG;const maxT=renderer.capabilities.maxTextureSize;
-if(maxT<TIMG.height){const c=document.createElement('canvas');const k=maxT/TIMG.height;c.width=Math.floor(TIMG.width*k);c.height=maxT;c.getContext('2d').drawImage(TIMG,0,0,c.width,c.height);texSrc=c}
-const TEX=new THREE.Texture(texSrc);TEX.needsUpdate=true;TEX.anisotropy=renderer.capabilities.getMaxAnisotropy();TEX.minFilter=THREE.LinearMipmapLinearFilter;
+const maxT=renderer.capabilities.maxTextureSize;
+function fitTexture(image){
+  const size=Math.max(image.width,image.height);
+  if(size<=maxT)return image;
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.floor(image.width*maxT/size);
+  canvas.height=Math.floor(image.height*maxT/size);
+  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+  return canvas;
+}
+const TEX=new THREE.Texture(fitTexture(TIMG));TEX.needsUpdate=true;TEX.anisotropy=renderer.capabilities.getMaxAnisotropy();TEX.minFilter=THREE.LinearMipmapLinearFilter;
+let terrainDetailRequested=false;
+function ensureTerrainDetail(){
+  if(terrainDetailRequested||maxT<Math.max(TEX.image.width,TEX.image.height)*1.5)return;
+  terrainDetailRequested=true;
+  loadImg('data/terrain.jpg').then(image=>{
+    TEX.image=fitTexture(image);
+    TEX.needsUpdate=true;
+    requestMapRender();
+  }).catch(()=>{});
+}
 const HLC=document.createElement('canvas');HLC.width=1400;HLC.height=Math.round(1400*SZ/SX);const HLT=new THREE.CanvasTexture(HLC);HLT.minFilter=THREE.LinearFilter;HLT.generateMipmaps=false;
-const FPT=new THREE.Texture();FPT.minFilter=THREE.LinearFilter;FPT.generateMipmaps=false;loadImg('data/fp.jpg').then(im=>{FPT.image=im;FPT.needsUpdate=true}).catch(()=>{});
+const FPT=new THREE.Texture();FPT.minFilter=THREE.LinearFilter;FPT.generateMipmaps=false;
+let floodTextureRequested=false;
+function ensureFloodTexture(){
+  if(floodTextureRequested)return;
+  floodTextureRequested=true;
+  loadImg('data/fp.jpg').then(image=>{
+    FPT.image=fitTexture(image);
+    FPT.needsUpdate=true;
+    requestMapRender();
+  }).catch(()=>{});
+}
 const DMC=document.createElement('canvas');DMC.width=2048;DMC.height=Math.round(2048*SZ/SX);const DMT=new THREE.CanvasTexture(DMC);DMT.minFilter=THREE.LinearFilter;DMT.generateMipmaps=false;
 const SCC=document.createElement('canvas');SCC.width=4;SCC.height=4;const SCT=new THREE.CanvasTexture(SCC);SCT.minFilter=THREE.LinearFilter;SCT.generateMipmaps=false;
 const CHC=document.createElement('canvas');CHC.width=1400;CHC.height=Math.round(1400*SZ/SX);const CHT=new THREE.CanvasTexture(CHC);CHT.minFilter=THREE.LinearFilter;CHT.generateMipmaps=false;
@@ -321,10 +384,31 @@ const terrMat=(tex,extra,o={})=>new THREE.ShaderMaterial(Object.assign({extensio
  float fpv=texture2D(fpTex,vec2(mu.x,1.-mu.y)).r*inM;c=mix(c,vec3(1.,.32,.27),clamp(hl.b*fpv*1.4,0.,1.)*.7*predA);c=mix(c,fogC,smoothstep(fogN,fogF,vD)*(1.-uFlat));
  if(edge>.5){float e=min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y));c=mix(fogC,c,smoothstep(.0,.3,e));}
  gl_FragColor=vec4(c,1.);}`},extra||{}));
-const tg=new THREE.PlaneGeometry(SX,SZ,MW-1,MH-1).rotateX(-Math.PI/2);
-{const p=tg.attributes.position;for(let i=0;i<p.count;i++){const h=HT[i];p.setY(i,h>0?h*EX:-.2)}tg.computeVertexNormals();}
+function terrainGeometry(width,height,{w,h,d},step=1,lift=0) {
+  const cols=Math.ceil((w-1)/step),rows=Math.ceil((h-1)/step);
+  const geometry=new THREE.PlaneGeometry(width,height,cols,rows).rotateX(-Math.PI/2);
+  const positions=geometry.attributes.position;
+  if(step===1){
+    for(let index=0;index<positions.count;index++)positions.setY(index,(d[index]>0?d[index]*EX:-.2)+lift);
+  } else {
+    // Resample against the original extent so the texture and exact source bounds stay aligned.
+    for(let row=0,index=0;row<=rows;row++){
+      const y=row*(h-1)/rows,firstY=Math.floor(y),lastY=Math.min(firstY+1,h-1),fy=y-firstY;
+      for(let col=0;col<=cols;col++,index++){
+        const x=col*(w-1)/cols,firstX=Math.floor(x),lastX=Math.min(firstX+1,w-1),fx=x-firstX;
+        const top=d[firstY*w+firstX]*(1-fx)+d[firstY*w+lastX]*fx;
+        const bottom=d[lastY*w+firstX]*(1-fx)+d[lastY*w+lastX]*fx;
+        const elevation=top*(1-fy)+bottom*fy;
+        positions.setY(index,(elevation>0?elevation*EX:-.2)+lift);
+      }
+    }
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const tg=terrainGeometry(SX,SZ,HM,3);
 const mainHoles=noHole();const mainTerr=new THREE.Mesh(tg,terrMat(TEX,null,{holes:mainHoles}));world.add(mainTerr);
-loadImg('data/water.png').then(im=>{const u=mainTerr.material.uniforms;u.wTex.value=wTexOf(im);u.hasW.value=1}).catch(()=>{});
+loadImg('data/water.png').then(im=>{const u=mainTerr.material.uniforms;u.wTex.value=wTexOf(im);u.hasW.value=1;requestMapRender()}).catch(()=>{});
 // world box (uv) -> hole vector in world xz
 const holeOf=(u0,v0,u1,v1,pad=0)=>new THREE.Vector4(X(u0)+pad,Z(v0)+pad,X(u1)-pad,Z(v1)-pad);
 const tileBox=([X0,Y0,NX,NY,z])=>{const k=2**(z-7);return[(X0/k-tx0)/(tx1-tx0),(Y0/k-ty0)/(ty1-ty0),((X0+NX)/k-tx0)/(tx1-tx0),((Y0+NY)/k-ty0)/(ty1-ty0)]};
@@ -335,24 +419,38 @@ const BASE_HEIGHT_PATCHES=['ruse','kak','bg'];
 const TAGUS_HEIGHT_PATCHES=[...TAGUS_TERRAIN.map(([key])=>key),...BASE_HEIGHT_PATCHES];
 let tagusView=null,tagusTerrainReady=false;
 const hAny=(u,v,keys=tagusView&&tagusTerrainReady?TAGUS_HEIGHT_PATCHES:BASE_HEIGHT_PATCHES)=>{for(const k of keys){const P=patches[k];if(P&&P.H&&u>P.b[0]&&u<P.b[2]&&v>P.b[1]&&v<P.b[3]){const H=P.H,x=Math.max(0,Math.min(H.w-1.001,(u-P.b[0])/(P.b[2]-P.b[0])*(H.w-1))),y=Math.max(0,Math.min(H.h-1.001,(v-P.b[1])/(P.b[3]-P.b[1])*(H.h-1))),i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,W=H.w,d=H.d;return (d[j*W+i]*(1-fx)+d[j*W+i+1]*fx)*(1-fy)+(d[(j+1)*W+i]*(1-fx)+d[(j+1)*W+i+1]*fx)*fy}}return hAt(u,v)};
-function buildPatch(key,b,H,img,o={}){const step=o.step||1,w=Math.floor((H.w-1)/step)+1,h=Math.floor((H.h-1)/step)+1;
-  const g=new THREE.PlaneGeometry((b[2]-b[0])*SX,(b[3]-b[1])*SZ,w-1,h-1).rotateX(-Math.PI/2);const p=g.attributes.position;
-  for(let j=0,i=0;j<h;j++)for(let k=0;k<w;k++,i++){const hv=H.d[Math.min(H.h-1,j*step)*H.w+Math.min(H.w-1,k*step)];p.setY(i,(hv>0?hv*EX:-.2)+(o.lift||0))}g.computeVertexNormals();
+function buildPatch(key,b,H,img,o={}){
+  const g=terrainGeometry((b[2]-b[0])*SX,(b[3]-b[1])*SZ,H,o.step||1,o.lift||0);
   const t=new THREE.Texture(img);t.needsUpdate=true;t.anisotropy=TEX.anisotropy;t.minFilter=THREE.LinearMipmapLinearFilter;
   const m=new THREE.Mesh(g,terrMat(t,o.offset?{polygonOffset:true,polygonOffsetFactor:o.offset,polygonOffsetUnits:o.offset}:null,{holes:o.holes,edge:o.edge,wtex:o.wtex}));m.position.set(X((b[0]+b[2])/2),o.y||0,Z((b[1]+b[3])/2));if(o.order!==undefined)m.renderOrder=o.order;world.add(m);
-  patches[key]={b,H,mesh:m,holes:m.material.uniforms.holes.value};return m}
+  patches[key]={b,H,mesh:m,holes:m.material.uniforms.holes.value};
+  if(key==='kak')patches[key].overviewGeometry=g;
+  requestMapRender();return m}
 const loadPatch=(key,dir,o)=>Promise.all([fetch(dir+'/patch.json').then(r=>r.json()),decodeH(dir+'/height.png'),loadImg(dir+'/terrain.jpg'),loadImg(dir+'/water.png').catch(()=>null)]).then(([pm,H,img,wi])=>buildPatch(key,tileBox(pm.tiles),H,img,Object.assign({wtex:wi?wTexOf(wi):null},o)));
 Promise.all([fetch('data/skirt.json').then(r=>r.json()),decodeH('data/skirt_h.png'),loadImg('data/skirt.jpg')]).then(([pm,H,img])=>{const sh=noHole();sh[0].copy(holeOf(0,0,1,1,.6));
-  buildPatch('skirt',tileBox(pm.tiles),H,img,{step:2,holes:sh,edge:1,y:-.25,order:-1});patches.skirt.H=null;if(patches.kak)sh[1].copy(holeOf(...patches.kak.b))});
+  buildPatch('skirt',tileBox(pm.tiles),H,img,{step:5,holes:sh,edge:1,y:-.25,order:-1});patches.skirt.H=null;if(patches.kak)sh[1].copy(holeOf(...patches.kak.b))}).catch(()=>{});
 const CLU={map:{value:null},op:{value:0},cb:{value:new THREE.Vector4(0,0,1,1)},hb:{value:new THREE.Vector4(9,9,9,9)}};
 const cloudM=new THREE.ShaderMaterial({uniforms:CLU,transparent:true,depthWrite:false,
  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`uniform sampler2D map;uniform float op;uniform vec4 cb,hb;varying vec2 vUv;void main(){vec4 c=texture2D(map,vUv);vec2 m=vec2(mix(cb.x,cb.z,vUv.x),mix(cb.w,cb.y,vUv.y));vec2 d=max(hb.xy-m,m-hb.zw);float h=smoothstep(0.,.04,max(d.x,d.y));float a=c.a*op*h;if(a<.01)discard;gl_FragColor=vec4(c.rgb,a);}`});
 let clouds=null;
 fetch('data/skirt.json').then(r=>r.json()).then(pm=>loadImg('data/clouds.png').then(im=>{const b=tileBox(pm.tiles),t=new THREE.Texture(im);t.needsUpdate=true;t.anisotropy=TEX.anisotropy;CLU.map.value=t;CLU.cb.value.set(...b);
-  clouds=new THREE.Mesh(new THREE.PlaneGeometry((b[2]-b[0])*SX,(b[3]-b[1])*SZ,1,1).rotateX(-Math.PI/2),cloudM);clouds.position.set(X((b[0]+b[2])/2),3000*EX,Z((b[1]+b[3])/2));clouds.renderOrder=7;clouds.name='Continental cloud context';clouds.visible=false;world.add(clouds)})).catch(()=>{});
-loadPatch('bg','data/bg',{step:1,offset:-1,holes:noHole()}).then(()=>{mainHoles[0].copy(holeOf(...patches.bg.b,.05));if(patches.ruse)patches.bg.holes[0].copy(holeOf(...patches.ruse.b,.02))});
-loadPatch('kak','data/kak',{step:1,offset:-1,holes:noHole()}).then(()=>{CLU.hb.value.set(...patches.kak.b);mainHoles[1].copy(holeOf(...patches.kak.b,.05));if(patches.skirt)patches.skirt.holes[1].copy(holeOf(...patches.kak.b,.05))});
+  clouds=new THREE.Mesh(new THREE.PlaneGeometry((b[2]-b[0])*SX,(b[3]-b[1])*SZ,1,1).rotateX(-Math.PI/2),cloudM);clouds.position.set(X((b[0]+b[2])/2),3000*EX,Z((b[1]+b[3])/2));clouds.renderOrder=7;clouds.name='Continental cloud context';clouds.visible=false;world.add(clouds);requestMapRender()})).catch(()=>{});
+loadPatch('bg','data/bg',{step:3,offset:-1,holes:noHole()}).then(()=>{mainHoles[0].copy(holeOf(...patches.bg.b,.05));if(patches.ruse)patches.bg.holes[0].copy(holeOf(...patches.ruse.b,.02))}).catch(()=>{});
+loadPatch('kak','data/kak',{step:3,offset:-1,holes:noHole()}).then(()=>{CLU.hb.value.set(...patches.kak.b);mainHoles[1].copy(holeOf(...patches.kak.b,.05));if(patches.skirt)patches.skirt.holes[1].copy(holeOf(...patches.kak.b,.05))}).catch(()=>{});
+
+function updateTerrainDetail(distance) {
+  const patch=patches.kak;
+  if(!patch)return;
+  const {b,mesh,overviewGeometry}=patch;
+  const detailed=mesh.geometry!==overviewGeometry;
+  const u=ctl.target.x/SX+.5,v=ctl.target.z/SZ+.5;
+  const focused=u>=b[0]&&u<=b[2]&&v>=b[1]&&v<=b[3];
+  if(focused&&distance<(detailed?75:60)){
+    if(!patch.fineGeometry)patch.fineGeometry=terrainGeometry((b[2]-b[0])*SX,(b[3]-b[1])*SZ,patch.H);
+    mesh.geometry=patch.fineGeometry;
+  } else if(detailed)mesh.geometry=overviewGeometry;
+}
 
 // ---------- rivers (vector, used for selection glow), lakes, basins
 const rv=G.rivers;const sysOf=rv.map(r=>r.c);
@@ -419,21 +517,96 @@ function loadSite(){if(site.loaded)return;site.loaded=true;
     const og=new THREE.PlaneGeometry((su1-su0)*SX,(sv1-sv0)*SZ,160,120).rotateX(-Math.PI/2);const op=og.attributes.position;const cx=X((su0+su1)/2),cz=Z((sv0+sv1)/2);
     for(let i=0;i<op.count;i++){const u=(op.getX(i)+cx)/SX+.5,v=(op.getZ(i)+cz)/SZ+.5;op.setY(i,Math.max(pH(u,v),0)*EX+.012)}
     ovMesh=new THREE.Mesh(og,new THREE.MeshBasicMaterial({map:ovTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));ovMesh.position.set(cx,0,cz);ovMesh.renderOrder=3;world.add(ovMesh);
-    {const ot=new THREE.Texture(occ);ot.needsUpdate=true;ot.minFilter=THREE.LinearFilter;ot.generateMipmaps=false;TU.scOcc.value=ot}const oc=document.createElement('canvas');oc.width=w;oc.height=h;const ox=oc.getContext('2d');ox.drawImage(occ,0,0);site.occ=ox.getImageData(0,0,w,h).data;
-    siteB();recolor();drawSite();ensureBuildings()})}
-function getMask(i){if(site.masks[i])return Promise.resolve(site.masks[i]);return loadImg(`data/ruse/mask_${RM.dates[i]}.png`).then(im=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,im.width,im.height).data;const m=new Uint8Array(im.width*im.height);for(let k=0;k<m.length;k++)m[k]=d[k*4]>127?1:0;site.masks[i]=m;return m})}
-const getRGB=i=>site.rgb[i]?Promise.resolve(site.rgb[i]):loadImg(`data/ruse/rgb_${RM.dates[i]}.jpg`).then(im=>site.rgb[i]=im);
-let drawTok=0;
+    const occurrence=new THREE.Texture(occ);occurrence.needsUpdate=true;occurrence.minFilter=THREE.LinearFilter;occurrence.generateMipmaps=false;TU.scOcc.value=occurrence;
+    siteB();recolor();ensureBuildings();requestMapRender()})}
+
+function getMask(index) {
+  if (!site.masks[index]) site.masks[index]=loadImg(`data/ruse/mask_${RM.dates[index]}.png`).then(image=>{
+    if (!site.maskDecoder) {
+      const canvas=document.createElement('canvas');
+      [canvas.width,canvas.height]=RM.px;
+      site.maskDecoder=canvas.getContext('2d',{willReadFrequently:true});
+    }
+    const decoder=site.maskDecoder;
+    const [width,height]=RM.px;
+    decoder.clearRect(0,0,width,height);
+    decoder.drawImage(image,0,0);
+    const bits=decoder.getImageData(0,0,width,height).data;
+    const mask=new Uint8Array(width*height);
+    for (let pixel=0;pixel<mask.length;pixel++) mask[pixel]=bits[pixel*4]>127?1:0;
+    return mask;
+  }).catch(error=>{delete site.masks[index];throw error});
+  return site.masks[index];
+}
+
+function getRGB(index) {
+  if (!site.rgb[index]) site.rgb[index]=loadImg(`data/ruse/rgb_${RM.dates[index]}.jpg`)
+    .catch(error=>{delete site.rgb[index];throw error});
+  return site.rgb[index];
+}
+
+let maskRequest=null,rgbRequest=null,paintedMask='',paintedRGB=-1;
+let maskComposite=null,maskImage=null,maskOutput=null;
 const siteDates=()=>[...selA].map(ai=>A[ai]).filter(a=>a.ruse!==undefined).map(a=>a.ruse).sort((a,b)=>a-b);
-function drawSite(){renderSite();if(!ovCanvas||!site.occ)return;const tok=++drawTok;let ds=siteDates();const [w,h]=RM.px;
-  if(ds.length===1&&ds[0]>0)ds=[ds[0]-1,ds[0]];
-  const rgbI=site.showRGB?(ds.length?ds[ds.length-1]:RM.dates.length-1):-1;
-  Promise.all([Promise.all(ds.map(getMask)),rgbI>=0?getRGB(rgbI):null]).then(([ms,rgb])=>{if(tok!==drawTok)return;const x=ovCanvas.getContext('2d');x.clearRect(0,0,w,h);
-    if(rgb){x.globalAlpha=.92;x.drawImage(rgb,0,0,w,h);x.globalAlpha=1}ovTex.needsUpdate=true;ovMesh.visible=!!rgb&&!!layers.s2;
-    TU.scOn.value=site.showMask&&layers.s2?1:0;TU.scMode.value=ms.length?1:0;if(!ms.length)return;
-    const t=document.createElement('canvas');t.width=w;t.height=h;const tx=t.getContext('2d'),img=tx.createImageData(w,h),d=img.data;const a=ms[0],b=ms[ms.length-1];
-    for(let k=0;k<w*h;k++){const j=k*4;d[j]=a[k]&&!b[k]?255:0;d[j+1]=b[k]&&!a[k]?255:0;d[j+2]=b[k]?255:0;d[j+3]=255}
-    tx.putImageData(img,0,0);SCC.width=w*2;SCC.height=h*2;const sx=SCC.getContext('2d');sx.filter='blur(2.2px)';sx.imageSmoothingEnabled=true;sx.drawImage(t,0,0,w*2,h*2);SCT.needsUpdate=true})}
+
+function paintSiteMasks(before,after) {
+  const [width,height]=RM.px;
+  if (!maskComposite) {
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+    maskComposite=canvas.getContext('2d');maskImage=maskComposite.createImageData(width,height);
+    SCC.width=width*2;SCC.height=height*2;
+    maskOutput=SCC.getContext('2d');maskOutput.filter='blur(2.2px)';
+  }
+  const pixels=maskImage.data;
+  for (let pixel=0;pixel<after.length;pixel++) {
+    const offset=pixel*4;
+    pixels[offset]=before[pixel]&&!after[pixel]?255:0;
+    pixels[offset+1]=after[pixel]&&!before[pixel]?255:0;
+    pixels[offset+2]=after[pixel]?255:0;
+    pixels[offset+3]=255;
+  }
+  maskComposite.putImageData(maskImage,0,0);
+  maskOutput.clearRect(0,0,SCC.width,SCC.height);
+  maskOutput.drawImage(maskComposite.canvas,0,0,SCC.width,SCC.height);
+  SCT.needsUpdate=true;
+}
+
+function drawSite() {
+  if (!ovCanvas) return;
+  const enabled=!!layers.s2&&!tagusView;
+  const maskOn=enabled&&site.showMask?1:0;
+  const dates=enabled&&(site.showMask||site.showRGB)?siteDates():[];
+  const last=dates.at(-1);
+  const first=dates.length===1?Math.max(0,last-1):dates[0];
+  const maskKey=maskOn&&last!==undefined?`${first}:${last}`:'';
+  const rgbIndex=enabled&&site.showRGB?(last??RM.dates.length-1):-1;
+  const changed=TU.scOn.value!==maskOn||maskRequest?.key!==maskKey||rgbRequest?.index!==rgbIndex;
+  TU.scOn.value=maskOn;
+
+  if (maskRequest?.key!==maskKey) {
+    const request={key:maskKey};maskRequest=request;
+    const ready=maskKey&&paintedMask===maskKey;
+    TU.scMode.value=ready?1:0;
+    if (maskKey&&!ready) Promise.all([getMask(first),getMask(last)]).then(([before,after])=>{
+      if (maskRequest!==request) return;
+      paintSiteMasks(before,after);
+      paintedMask=maskKey;TU.scMode.value=1;requestMapRender();
+    }).catch(()=>{if(maskRequest===request)maskRequest=null});
+  }
+
+  if (rgbRequest?.index!==rgbIndex) {
+    const request={index:rgbIndex};rgbRequest=request;
+    ovMesh.visible=rgbIndex>=0&&rgbIndex===paintedRGB;
+    if (rgbIndex>=0&&!ovMesh.visible) getRGB(rgbIndex).then(image=>{
+      if (rgbRequest!==request) return;
+      const context=ovCanvas.getContext('2d');
+      context.clearRect(0,0,ovCanvas.width,ovCanvas.height);
+      context.globalAlpha=.92;context.drawImage(image,0,0,ovCanvas.width,ovCanvas.height);context.globalAlpha=1;
+      paintedRGB=rgbIndex;ovTex.needsUpdate=true;ovMesh.visible=true;requestMapRender();
+    }).catch(()=>{if(rgbRequest===request)rgbRequest=null});
+  }
+  if (changed) requestMapRender();
+}
 function blockMesh(B,sampleHeight=hAny){const pos=[],nor=[],top=[];let o=0;
   for(let b=0;b<B.n.length;b++){const n=B.n[b],pts=[];for(let k=0;k<n;k++){pts.push(uvOf(B.L+B.p[o+k*2]/1e5,B.B+B.p[o+k*2+1]/1e5))}o+=n*2;
     let cu=0,cv=0;pts.forEach(p=>{cu+=p[0];cv+=p[1]});cu/=n;cv/=n;const g0=Math.max(sampleHeight(cu,cv),0)*EX,g1=g0+B.h[b]*EX;
@@ -504,7 +677,9 @@ function paintHL(){const x=HLC.getContext('2d'),w=HLC.width,h=HLC.height;x.clear
   predKm=0;if(dnDam>=0&&D[dnDam].ds){const o=D[dnDam].ds,p=o.p,n=p.length/2;
     for(let k=0;k<n-1;k++){const t=o.cum[k]/Math.max(1,o.km);x.strokeStyle=`rgba(0,255,0,${(1-.6*t).toFixed(3)})`;x.lineWidth=3.2;path(p,k,k+1)}
     predKm=predReach(dnDam);if(predKm){x.filter='blur(1.5px)';for(let k=0;k<n-1&&o.cum[k]<predKm;k++){const t=o.cum[k]/predKm;x.strokeStyle=`rgba(0,0,255,${(1-.75*t).toFixed(3)})`;x.lineWidth=4.5;path(p,k,k+1)}}}
-  x.filter='none';x.globalCompositeOperation='source-over';HLT.needsUpdate=true;TU.predA.value=predKm?1:0}
+  x.filter='none';x.globalCompositeOperation='source-over';HLT.needsUpdate=true;TU.predA.value=predKm?1:0;
+  if(predKm)ensureFloodTexture();
+  requestMapRender()}
 
 // ---------- Kakhovka 2023 case study (your Sentinel-1 radar story)
 const KL=KM.layers,kakDates=[...new Set(KL.flatMap(l=>l.scenes.map(x=>x.d)))].sort(),KEV=KM.event;
@@ -518,7 +693,7 @@ function kakEvidence() {
 }
 function drape(geo,cv){const [L0,B0,L1,T1]=geo,g=new THREE.PlaneGeometry(1,1,120,80),p=g.attributes.position,uvA=g.attributes.uv;
   for(let i=0;i<p.count;i++){const lon=L0+uvA.getX(i)*(L1-L0),lat=B0+uvA.getY(i)*(T1-B0),[u,v]=uvOf(lon,lat);p.setXYZ(i,X(u),Math.max(hAny(u,v),0)*EX+.03,Z(v))}
-  g.computeBoundingSphere();const t=new THREE.CanvasTexture(cv);t.anisotropy=TEX.anisotropy;const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));m.renderOrder=3;world.add(m);return[m,t]}
+  g.computeBoundingSphere();const t=new THREE.CanvasTexture(cv);t.anisotropy=TEX.anisotropy;const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));m.renderOrder=3;world.add(m);requestMapRender();return[m,t]}
 function loadKak(){if(kak.loaded)return;kak.loaded=true;
   KL.forEach((l,li)=>{const c=document.createElement('canvas');c.width=l.px[0];c.height=l.px[1];kak.cv[li]=c;const [m,t]=drape(l.geo,c);kak.tex[li]=t;kak.mesh=(kak.mesh||[]).concat(m);m.renderOrder=3+li});
   drawKak();['kherson','novakakhovka','nikopol','enerhodar','zaporizhzhia'].reduce((pr,c)=>pr.then(()=>layers.buildings?fetch(`data/kak/bld_${c}.json`).then(r=>r.json()).then(B=>{bldMeshes.push(blockMesh(B));kak.nb+=B.n.length;recolor();if(sel&&sel.type==='kak')renderSite()}):null),Promise.resolve())}
@@ -527,7 +702,7 @@ let kakTok=0;
 function drawKak(){if(!kak.loaded)return;const {reservoir,downstream}=kakEvidence(),tok=++kakTok;
   Promise.all([reservoir,downstream].map((scene,li)=>kakMask(li,scene.d))).then(ms=>{if(tok!==kakTok)return;ms.forEach((m,li)=>{const c=kak.cv[li],x=c.getContext('2d'),w=c.width,h=c.height,img=x.createImageData(w,h),o=img.data;
     for(let k=0;k<w*h;k++){const j=k*4;let r=0,g=0,b=0,a=0;if(m[j]>127){r=64;g=230;b=204;a=.8*255}if(m[j+2]>200){r=255;g=138;b=107;a=255}else if(m[j+2]>100){r=201;g=245;b=98;a=255}o[j]=r;o[j+1]=g;o[j+2]=b;o[j+3]=a}
-    x.putImageData(img,0,0);kak.tex[li].needsUpdate=true})})}
+    x.putImageData(img,0,0);kak.tex[li].needsUpdate=true});requestMapRender()})}
 function selectKak(){loadKak();if(hiddenB.has('site')){hiddenB.delete('site');applyBoards()}select({type:'kak',dam:kakIdx,sys:D[kakIdx].sys,basin:basinOfSys[D[kakIdx].sys]})}
 function setKakDate(index) {
   kak.di = Math.max(0, Math.min(kakDates.length - 1, index));
@@ -677,7 +852,7 @@ function recolor(){const hi=[.86,1,.97],base=[.2,.84,.76];const selSys=(sel&&sel
   bSeg.forEach((bi,s)=>{const c=selB!==null&&bi===selB?[.75,1,.95]:base.map(x=>x*.42);bcol.set(c,s*6);bcol.set(c,s*6+3)});basinObj.geometry.setColors(bcol);basinObj.visible=!!layers.basins;
   D.forEach((d,i)=>dsel[i]=sel&&((sel.type==='dam'&&sel.dam===i)||(selSys!==null&&d.sys===selSys))?1:0);dg.attributes.aS.needsUpdate=true;dams.visible=stems.visible=!!layers.dams;TU.uDams.value=0;
   TU.dim.value=sel&&sel.type!=='site'&&sel.type!=='kak'&&!tagusView?1:0;if(kak.mesh)kak.mesh.forEach(m=>m.visible=!tagusView&&!!layers.s2);TU.water.value=layers.water;
-  if(ovMesh){ovMesh.visible=!tagusView&&!!layers.s2&&site.showRGB;if(!layers.s2||tagusView)TU.scOn.value=0;else if(site.loaded)drawSite()}paintHL();bldMeshes.forEach(m=>m.visible=!tagusView&&!!layers.buildings);applyTagusLayers()}
+  drawSite();paintHL();bldMeshes.forEach(m=>m.visible=!tagusView&&!!layers.buildings);applyTagusLayers()}
 
 // ---------- selection and camera
 function systemInfo(sys){const rs=rv.filter(r=>r.c===sys);const names=[...new Set(rs.filter(r=>r.n).sort((a,b)=>a.r-b.r).map(r=>r.n))];let km=0;rs.forEach(r=>{for(let k=0;k<r.p.length-2;k+=2){const [a,b]=ll(r.p[k],r.p[k+1]),[c,d]=ll(r.p[k+2],r.p[k+3]);km+=Math.hypot((c-a)*111,(d-b)*111*Math.cos(a*Math.PI/180))}});
@@ -694,16 +869,17 @@ const selectDam=i=>{const d=D[i];if(d.case)return selectKak();select({type:'dam'
 const selectSys=(sys,name)=>select({type:'river',sys,name,basin:basinOfSys[sys]});
 function selectSite(){loadSite();if(hiddenB.has('site')){hiddenB.delete('site');applyBoards()}selA=new Set(ruseAcq.slice(-6).map(a=>a.i));quick='';changeSel();select({type:'site',sys:danSys,basin:basinOfSys[danSys]})}
 let fly=null;
-const flyTo=(t,p,duration=1400)=>{fly={t0:ctl.target.clone(),p0:cam.position.clone(),t1:t.clone(),p1:p.clone(),s:performance.now(),duration}};
+const flyTo=(t,p,duration=1400)=>{fly={t0:ctl.target.clone(),p0:cam.position.clone(),t1:t.clone(),p1:p.clone(),s:performance.now(),duration};requestMapRender()};
 const dirOf=()=>is2d?new THREE.Vector3(0,1,.0008):new THREE.Vector3(.1,.72,.68).normalize();
 function flyBox([a,b,c,d],k=1.5){const t=new THREE.Vector3(X((a+c)/2),0,Z((b+d)/2));const span=Math.max((c-a)*SX,(d-b)*SZ,1.2);flyTo(t,t.clone().add(dirOf().multiplyScalar(span*k+1)))}
 let is2d=false;
 function setDim(two){is2d=two;$('b3d').setAttribute('aria-pressed',!two);$('b2d').setAttribute('aria-pressed',two);ctl.enableRotate=!two;const t=ctl.target.clone(),d=cam.position.distanceTo(t);flyTo(t,t.clone().add(dirOf().multiplyScalar(d)))}
 
 const ruseReleasePanel=$('ruse-release');
-const ruseRouteOverlay=$('ruse-route-overlay');
-const ruseRouteLabels=[...ruseRouteOverlay.querySelectorAll('[data-ruse-end]')];
-let ruseRelease=null,ruseReleaseLoading=null,ruseRouteLine=null,ruseRouteEndpoints=[];
+const releaseRouteOverlay=$('release-route-overlay');
+const releaseRouteLabels=[...releaseRouteOverlay.querySelectorAll('[data-release-end]')];
+let ruseRelease=null,ruseReleaseLoading=null;
+let reachGeometry=null,reachViewport=null,reachLine=null,reachEndpoints=[];
 
 function syncRuseStudy() {
   const active=sel?.type==='site';
@@ -712,57 +888,70 @@ function syncRuseStudy() {
   $('src').classList.toggle('case-source',active);
   ruseReleasePanel.hidden=!active;
   if(!active){
-    hideRuseReach();
+    hideReleaseReach('ruse');
     ruseRelease?.resetMapButton();
     return;
   }
   if(ruseRelease||ruseReleaseLoading)return;
   const status=ruseReleasePanel.querySelector('[role="status"]');
   status.textContent='Loading the mapped Danube reach…';
-  ruseReleaseLoading=import('./ruse-release.mjs?v=1')
-    .then(({mountRuseRelease})=>mountRuseRelease(ruseReleasePanel,{showReach:showRuseReach,showLocal:showRuseLocal}))
+  ruseReleaseLoading=import('./ruse-release.mjs?v=2')
+    .then(({mountRuseRelease})=>mountRuseRelease(ruseReleasePanel,{
+      showReach:route=>showReleaseReach('ruse',route,ruseViewport,'Ruse–Giurgiu'),showLocal:showRuseLocal
+    }))
     .then(release=>{ruseRelease=release})
     .catch(()=>{status.textContent='The mapped river reach could not be loaded. Reopen the case to try again.'})
     .finally(()=>{ruseReleaseLoading=null});
 }
 
-function ruseRoutePoint([lon,lat]) {
+function releaseRoutePoint([lon,lat]) {
   const [u,v]=uvOf(lon,lat);
   return [X(u),Math.max(0,hAny(u,v))*EX+.28,Z(v)];
 }
 
-function showRuseReach(route) {
-  if(sel?.type!=='site')return;
-  if(!ruseRouteLine){
-    const positions=route.coordinates.map(ruseRoutePoint);
+function showReleaseReach(scope,route,viewport,destination=route.end.name) {
+  if(reachGeometry!==route){
+    const positions=route.coordinates.map(releaseRoutePoint);
     const segments=positions.slice(1).flatMap((point,index)=>[...positions[index],...point]);
-    ruseRouteLine=mkLines(segments,null,3,.95);
-    ruseRouteLine.material.color.set(0xffc680);
-    ruseRouteLine.material.depthTest=false;
-    ruseRouteLine.material.resolution.set(stage.clientWidth,stage.clientHeight);
-    ruseRouteLine.renderOrder=8;
-    ruseRouteEndpoints=[positions[0],positions.at(-1)];
+    if(reachLine)reachLine.geometry.setPositions(segments);
+    else {
+      reachLine=mkLines(segments,null,3,.95);
+      reachLine.material.color.set(0xffc680);
+      reachLine.material.depthTest=false;
+      reachLine.material.resolution.set(mapWidth,mapHeight);
+      reachLine.renderOrder=8;
+    }
+    reachGeometry=route;
+    reachEndpoints=[positions[0],positions.at(-1)];
   }
-  ruseRouteLine.visible=true;
-  ruseRouteOverlay.hidden=false;
-  fitRiverExtent(route.coordinates,ruseViewport());
+  reachViewport=viewport;
+  app.dataset.releaseReach=scope;
+  reachLine.visible=true;
+  releaseRouteOverlay.hidden=false;
+  releaseRouteOverlay.setAttribute('aria-label',`${route.start.name} to ${destination} mapped river reach`);
+  releaseRouteLabels[0].querySelector('span').textContent=route.start.name;
+  releaseRouteLabels[1].querySelector('span').textContent=destination;
+  fitRiverExtent(route.coordinates,viewport());
 }
 
-function hideRuseReach() {
-  ruseRouteOverlay.hidden=true;
-  if(ruseRouteLine)ruseRouteLine.visible=false;
+function hideReleaseReach(scope) {
+  if(app.dataset.releaseReach!==scope)return;
+  delete app.dataset.releaseReach;
+  releaseRouteOverlay.hidden=true;
+  reachLine.visible=false;
+  requestMapRender();
 }
 
 function showRuseLocal() {
-  hideRuseReach();
+  hideReleaseReach('ruse');
   flyBox(site.box,.95);
 }
 
-function placeRuseRouteLabels() {
-  if(ruseRouteOverlay.hidden)return;
-  const {left,top,right,bottom}=ruseViewport();
-  for(const [index,label] of ruseRouteLabels.entries()){
-    const [x,y,z]=toScreen(...ruseRouteEndpoints[index]);
+function placeReleaseRouteLabels() {
+  if(releaseRouteOverlay.hidden)return;
+  const {left,top,right,bottom}=reachViewport();
+  for(const [index,label] of releaseRouteLabels.entries()){
+    const [x,y,z]=toScreen(...reachEndpoints[index]);
     label.hidden=z < -1 || z > 1 || x < left || x > right || y < top || y > bottom;
     label.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
   }
@@ -782,7 +971,7 @@ $('bKakCase').onclick=()=>{
 
 // ---------- picking
 const sp=new THREE.Vector3();
-const toScreen=(x,y,z)=>{sp.set(x,y*world.scale.y,z).project(cam);return[(sp.x+1)/2*stage.clientWidth,(1-sp.y)/2*stage.clientHeight,sp.z]};
+const toScreen=(x,y,z)=>{sp.set(x,y*world.scale.y,z).project(cam);return[(sp.x+1)/2*mapWidth,(1-sp.y)/2*mapHeight,sp.z]};
 function pickDam(mx,my){let best=-1,bd=14;D.forEach((d,i)=>{const [x,y,z]=toScreen(X(d.u),d.wy+2.2,Z(d.v));if(z>1)return;const dd=Math.hypot(x-mx,y-my);if(dd<bd){bd=dd;best=i}});return best}
 let pickK=0;function pickRiver(mx,my){let best=-1,bd=9;rv.forEach((r,i)=>{for(let k=0;k<r.p.length;k+=2){const u=r.p[k],v=r.p[k+1];const [x,y,z]=toScreen(X(u),Y(u,v),Z(v));if(z>1)continue;const dd=Math.hypot(x-mx,y-my);if(dd<bd){bd=dd;best=i;pickK=k}}});return best}
 // with a river system open, clicking a spot on it zooms right in there (opens the detailed site and buildings where we have them)
@@ -956,7 +1145,7 @@ function renderSite(){const el=$('site');if(sel&&sel.type==='kak'){el.hidden=fal
   <div class="lg" style="grid-template-columns:1fr 1fr;display:grid"><div><i class="dot" style="background:#40e6cc"></i>Water now</div><div><i class="dot" style="background:#9effed"></i>New water</div><div><i class="dot" style="background:#2a8f8a"></i>Dried</div><div><i class="dot" style="background:#1a5c5e"></i>Wet before</div></div>`;
   $('siteX').onclick=()=>select(null);
   $('sc').addEventListener('click',e=>{const c=e.target.closest('circle');if(!c)return;const ai=aiOf(+c.dataset.i);if(e.shiftKey||e.ctrlKey||e.metaKey){if(selA.has(ai)&&selA.size>1)selA.delete(ai);else selA.add(ai)}else selA=new Set([ai]);quick='';changeSel()});
-  $('sRGB').onclick=()=>{site.showRGB=!site.showRGB;drawSite()};$('sMask').onclick=()=>{site.showMask=!site.showMask;drawSite()};
+  $('sRGB').onclick=()=>{site.showRGB=!site.showRGB;renderSite();drawSite()};$('sMask').onclick=()=>{site.showMask=!site.showMask;renderSite();drawSite()};
   $('sAll').onclick=()=>{selA=new Set(ruseAcq.map(a=>a.i));quick='';changeSel()};
 }
 function renderAl(){const L=[...selA].sort((a,b)=>b-a)[0];const ws=[];D.forEach((d,i)=>{if(d.case||!d.ds)return;const w=damWarn(i,L);if(w&&/level|area/i.test(w.type))ws.push([i,w])});ws.sort((a,b)=>b[1].mag-a[1].mag);
@@ -1007,7 +1196,7 @@ $('sens').innerHTML=Object.entries(SENS).map(([k,v])=>`<label><input type="check
 $('lmT').onclick=()=>{const o=$('lmenu').classList.toggle('open');$('lmT').setAttribute('aria-expanded',o)};
 $('smT').onclick=()=>{const o=$('smenu').classList.toggle('open');$('smT').setAttribute('aria-expanded',o)};
 $('sens').addEventListener('change',e=>{const b=e.target.closest('input');if(!b)return;const k=b.dataset.s;sensOn[k]=b.checked?1:0;if(!Object.values(sensOn).some(Boolean)){sensOn[k]=1;b.checked=true}selA=new Set([...selA].filter(visA));if(!selA.size){const v=A.filter(a=>visA(a.i));selA=new Set([v[v.length-1].i])}changeSel()});
-function changeSel(){drawTL();drawChanges();if(sel?.type==='site')renderSrc();renderSum();renderDet();drawSite();renderAl();renderOpKeepMsg()}
+function changeSel(){drawTL();drawChanges();if(sel?.type==='site')renderSrc();renderSum();renderDet();renderSite();drawSite();renderAl();renderOpKeepMsg()}
 
 // ---------- search
 const idx=[{k:'kak',n:'Kakhovka dam breach 2023',s:'Case · real Sentinel-1 radar'},{k:'kak',n:'Kherson',s:'Kakhovka case'},{k:'site',n:site.name,s:'Site · 26 real Sentinel-2 images'},{k:'site',n:'Ruse',s:'Site'},{k:'site',n:'Giurgiu',s:'Site'},...D.map((d,i)=>({k:'dam',i,n:d.n,s:`Dam · ${d.river}, ${d.cc}`})),...[...new Map(rv.filter(r=>r.n).map(r=>[r.n,r])).values()].map(r=>({k:'river',sys:r.c,n:r.n,s:'River'})),...G.basins.map((b,i)=>({k:'basin',i,n:b.n+' basin',s:'Basin'}))];
@@ -1029,7 +1218,25 @@ function choose(x){
 $('qres').addEventListener('click',e=>{const b=e.target.closest('button');if(b)choose(qHits[+b.dataset.k])});
 $('q').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){qAct=Math.min(qHits.length-1,qAct+1);drawQ();e.preventDefault()}else if(e.key==='ArrowUp'){qAct=Math.max(0,qAct-1);drawQ();e.preventDefault()}else if(e.key==='Enter'&&qHits[qAct])choose(qHits[qAct]);else if(e.key==='Escape')$('qres').classList.remove('open')});
 
-function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();lineMats.forEach(m=>m.resolution.set(w,h));drawTL()}
+function resize(){
+  const width=stage.clientWidth,height=stage.clientHeight;
+  if(!width||!height)return;
+  const ratio=Math.min(devicePixelRatio,1.5,Math.max(.75,Math.sqrt(2400000/(width*height))));
+  if(ratio!==renderer.getPixelRatio()){
+    renderer.setPixelRatio(ratio);
+    damM.uniforms.pr.value=cm.uniforms.pr.value=ratio;
+    if(euPts)euPts.material.uniforms.pr.value=ratio;
+  }
+  if(width!==mapWidth||height!==mapHeight){
+    mapWidth=width;mapHeight=height;
+    renderer.setSize(width,height,false);
+    cam.aspect=width/height;
+    cam.updateProjectionMatrix();
+  }
+  lineMats.forEach(material=>material.resolution.set(width,height));
+  drawTL();
+  requestMapRender();
+}
 const ro=new ResizeObserver(resize);ro.observe(stage);ro.observe(svg);
 renderSrc();renderRep();renderAl();renderLay();renderOp();renderSum();recolor();labelHTML();drawChanges();applyBoards();
 // Tagus uses the same terrain and building renderers as the detailed European sites.
@@ -1040,8 +1247,10 @@ function applyTagusLayers() {
   if (!tagusView) return;
   tagusBuildings.forEach(mesh=>{mesh.visible=!!layers.buildings});
   if (tagusView.imageLayer) tagusView.imageLayer.visible=!!layers.s2;
+  requestMapRender();
 }
 function showTagusTerrain(visible) {
+  requestMapRender();
   const enabled=visible&&tagusTerrainReady;
   for (const [key] of TAGUS_TERRAIN) {
     if (patches[key]) patches[key].mesh.visible=enabled;
@@ -1085,6 +1294,7 @@ function ensureTagusBuildings(place) {
       mesh.name='Tagus buildings · '+place.name;
       mesh.visible=!!tagusView&&!!layers.buildings;
       tagusBuildings.set(place.id,mesh);
+      requestMapRender();
       return mesh;
     }).finally(()=>tagusBuildingLoads.delete(place.id));
     tagusBuildingLoads.set(place.id,loading);
@@ -1100,6 +1310,7 @@ function removeTagusFrame() {
   layer.material.map.dispose();
   layer.material.dispose();
   tagusView.imageLayer=null;
+  requestMapRender();
 }
 function caseViewport(leftVisible,rightVisible) {
   const map=stage.getBoundingClientRect();
@@ -1186,6 +1397,8 @@ window.tagusMap = {
   },
   fit:fitTagus,
   viewport:tagusViewport,
+  fitReleaseReach(route) { showReleaseReach('tagus',route,tagusViewport); },
+  clearReleaseReach() { hideReleaseReach('tagus'); },
   async focusSettlement(place) {
     const session=tagusView;
     if (!session) return null;
@@ -1210,7 +1423,10 @@ window.tagusMap = {
   },
   showFrame(frame) {
     if ((frame?.id??null)===tagusFrameId) {
-      if (frame?.canvas && tagusView?.imageLayer) tagusView.imageLayer.material.map.needsUpdate=true;
+      if (frame?.canvas && tagusView?.imageLayer) {
+        tagusView.imageLayer.material.map.needsUpdate=true;
+        requestMapRender();
+      }
       return;
     }
     tagusFrameId=frame?.id??null;
@@ -1262,23 +1478,56 @@ window.tagusMap = {
 };
 $('load').remove();window.__damReady=1;
 window.dispatchEvent(new Event('tagus-map-ready'));
-const still=matchMedia('(prefers-reduced-motion: reduce)').matches;const clock=new THREE.Clock();
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sstep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
-(function loop(){const t=clock.getElapsedTime();cm.uniforms.t.value=still?0:t;
-  if(fly){const k=Math.min(1,(performance.now()-fly.s)/(still?1:fly.duration)),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;ctl.target.lerpVectors(fly.t0,fly.t1,e);cam.position.lerpVectors(fly.p0,fly.p1,e);if(k>=1)fly=null}
-  ctl.update();const dist=cam.position.distanceTo(ctl.target);
-  // vertical exaggeration: ~40x over Europe, easing to ~2x at city scale, flat in the 2D map
-  const exag=is2d?.02:2.4+40*sstep(4,500,dist);world.scale.y+=(exag/41.6-world.scale.y)*.15;
-  TU.uFlat.value+=((is2d?1:0)-TU.uFlat.value)*.15;
-  CLU.op.value=layers.clouds?sstep(.85*SZ,1.15*SZ,dist):0;
+let clipDistance;
+const settle=(current,target)=>still||Math.abs(target-current)<.0005?target:current+(target-current)*.2;
+function renderMapFrame(now){
+  renderFrame=null;
+  if(document.hidden||!mapWidth||!mapHeight)return;
+  if(fly){
+    const progress=still?1:Math.min(1,(now-fly.s)/fly.duration);
+    const ease=progress<.5?2*progress*progress:1-Math.pow(-2*progress+2,2)/2;
+    ctl.target.lerpVectors(fly.t0,fly.t1,ease);
+    cam.position.lerpVectors(fly.p0,fly.p1,ease);
+    if(progress===1)fly=null;
+  }
+  const moving=ctl.update();
+  const distance=cam.position.distanceTo(ctl.target);
+  // Ease the terrain to a local relief scale as the camera zooms in.
+  const targetScale=(is2d?.02:2.4+40*sstep(4,500,distance))/41.6;
+  const targetFlat=is2d?1:0;
+  world.scale.y=settle(world.scale.y,targetScale);
+  TU.uFlat.value=settle(TU.uFlat.value,targetFlat);
+  CLU.op.value=layers.clouds?sstep(.85*SZ,1.15*SZ,distance):0;
   if(clouds)clouds.visible=CLU.op.value>.01;
-  if(euPts){const zs=1-sstep(40,160,dist);euPts.material.uniforms.zs.value=zs;euPts.visible=!!layers.dams&&dist<170;euLines.visible=!!layers.dams&&dist<45}
-  cam.near=Math.max(.004,dist*.01);cam.far=dist*12+800;cam.updateProjectionMatrix();TU.fogN.value=dist*1.4;TU.fogF.value=dist*3.2+200;
-  if(!site.loaded&&Math.hypot(ctl.target.x-X(site.u),ctl.target.z-Z(site.v))<40&&dist<80)loadSite();
-  renderer.render(scene,cam);placeLabels();placeRuseRouteLabels();requestAnimationFrame(loop)})();
+  if(euPts){
+    euPts.material.uniforms.zs.value=1-sstep(40,160,distance);
+    euPts.visible=!!layers.dams&&distance<170;
+    euLines.visible=!!layers.dams&&distance<45;
+  }
+  if(distance!==clipDistance){
+    clipDistance=distance;
+    cam.near=Math.max(.004,distance*.01);
+    cam.far=distance*12+800;
+    cam.updateProjectionMatrix();
+    TU.fogN.value=distance*1.4;
+    TU.fogF.value=distance*3.2+200;
+  }
+  if(distance<250)ensureTerrainDetail();
+  updateTerrainDetail(distance);
+  if(!site.loaded&&distance<80&&Math.hypot(ctl.target.x-X(site.u),ctl.target.z-Z(site.v))<40)loadSite();
+  cam.updateMatrixWorld();
+  renderer.render(scene,cam);
+  placeLabels();
+  placeReleaseRouteLabels();
+  if(tagusView)window.dispatchEvent(new Event('map-frame-rendered'));
+  if(fly||moving||world.scale.y!==targetScale||TU.uFlat.value!==targetFlat)requestMapRender();
+}
+resize();
 }
 }
 </script>
-<script type="module" src="tagus-app.mjs?v=ruse-case-1"></script>
+<script type="module" src="tagus-app.mjs?v=release-studies-1"></script>
 </body>
 </html>

@@ -106,6 +106,22 @@ test('Tagus browser smoke', { skip: skipReason, timeout: 420000 }, async t => {
       assert.ok(await page.locator('#europe-timeline').isHidden());
       assert.ok(await page.locator('#colL #tagus-sources').isVisible());
       assert.ok(await page.locator('#colR #tagus').isVisible());
+      const release = page.locator('#tagus-release');
+      const releaseSlider = release.getByRole('slider', { name: 'Extra release at Cedillo' });
+      await releaseSlider.waitFor();
+      assert.equal(await release.getByRole('slider').count(), 1);
+      assert.equal(await release.locator('output').textContent(), '250 m³/s');
+      await releaseSlider.press('End');
+      assert.equal(await release.locator('output').textContent(), '500 m³/s');
+      assert.match(await release.getByRole('img').getAttribute('aria-label'), /95 km.*10 hours.*499 m³\/s/);
+      await release.getByRole('button', { name: 'Show river reach' }).click();
+      const reach = page.getByRole('group', { name: 'Cedillo to Almourol mapped river reach' });
+      await reach.getByText('Cedillo', { exact: true }).waitFor();
+      await reach.getByText('Almourol', { exact: true }).waitFor();
+      await release.getByRole('button', { name: 'Return to Tagus' }).click();
+      assert.ok(await page.locator('#release-route-overlay').isHidden());
+      await releaseSlider.press('Home');
+      assert.match(await release.getByRole('img').getAttribute('aria-label'), /extra release is zero/);
       const layout = await page.evaluate(() => {
         const width = selector => document.querySelector(selector).getBoundingClientRect().width;
         return [width('#stage'), width('#app'), width('#colL'), width('#colR')];

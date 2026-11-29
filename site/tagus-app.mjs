@@ -41,6 +41,12 @@ let mapObserved = null;
 let lastPlacement = null;
 let returnFocus = false;
 let originalSensors = null;
+let simpleRelease = null;
+const releasePanel = document.createElement('section');
+releasePanel.className = 'card site';
+releasePanel.id = 'tagus-release';
+releasePanel.setAttribute('aria-labelledby', 'tagus-release-title');
+releasePanel.innerHTML = `<h3 id="tagus-release-title">Dam release scenario</h3><p class="note" role="status">Loading the mapped Tagus reach…</p>`;
 const caseModes = [
   { button: document.querySelector('#bMon'), tab: 'replay', label: 'Monitor' },
   { button: document.querySelector('#bOp'), tab: 'simulate', label: 'Dam operator' },
@@ -80,6 +86,7 @@ function showNativeBoards() {
       <button type="button" data-tagus-date="2026-02-06T01:00:00Z">6 Feb · Almourol peak</button>
       <button type="button" data-tagus-action="simulate">Try a release change</button>
     </div></section>`;
+  leftBoards.prepend(releasePanel);
   leftBoards.hidden = false;
   window.dispatchEvent(new Event('tagus-boards-changed'));
 }
@@ -291,7 +298,7 @@ function formatChange(value) {
 }
 
 function updateFlowDisplay() {
-  lastPlacement = null;
+  refreshPinPlacement();
   const scenario = caseTab === 'simulate' ? mapScenario : null;
   const eventAction = scenario?.context === 'event-action';
   const storyLabel = caseTab === 'replay' ? displayedFrame?.storyLabel : null;
@@ -408,7 +415,7 @@ function changeTab(tab) {
 function scenarioPlaybackChanged(playing) {
   mapPlaybackButton.textContent = playing ? 'Pause run' : 'Play run';
   mapPlaybackButton.setAttribute('aria-label', playing ? 'Pause scenario on map' : 'Play scenario on map');
-  lastPlacement = null;
+  refreshPinPlacement();
 }
 
 function watchScenario() {
@@ -432,9 +439,29 @@ function showObserved(summary) {
 
 function fitMap() {
   if (active && mounted && mapReady) {
+    resetReleaseReach();
     window.tagusMap.fit(corridorExtent);
     focusCaseViewport();
   }
+}
+
+function resetReleaseReach() {
+  simpleRelease?.resetMapButton();
+  if (mapReady) window.tagusMap.clearReleaseReach();
+}
+
+function prepareSimpleRelease(reaches) {
+  import('./tagus-release.mjs?v=1').then(({ mountTagusRelease }) => mountTagusRelease(releasePanel, {
+    reaches,
+    showReach(route) {
+      if (!active || !mapReady) return;
+      window.tagusMap.fitReleaseReach(route);
+      focusCaseViewport();
+    },
+    showLocal: fitMap,
+  })).then(release => { simpleRelease = release; }).catch(error => {
+    releasePanel.querySelector('[role="status"]').textContent = error.message;
+  });
 }
 
 function afterMapReady() {
@@ -446,6 +473,7 @@ function afterMapReady() {
   mounted.setDetailReady();
   detailButton.hidden = mounted.settlements.length === 0;
   map.showFrame(displayedFrame);
+  refreshPinPlacement();
 }
 
 function placeLinks(map, width, height) {
@@ -498,9 +526,18 @@ function placeLegend(points, usable) {
   return best;
 }
 
+function schedulePinPlacement() {
+  if (active && overlayFrame === null) overlayFrame = requestAnimationFrame(placePins);
+}
+
+function refreshPinPlacement() {
+  lastPlacement = null;
+  schedulePinPlacement();
+}
+
 function placePins() {
-  if (!active) return;
-  overlayFrame = requestAnimationFrame(placePins);
+  overlayFrame = null;
+  if (!active || app.dataset.releaseReach === 'tagus') return;
   const map = window.tagusMap;
   if (map && mapReady) {
     const width = stage.clientWidth;
@@ -588,7 +625,7 @@ async function showTagus() {
   panel.hidden = false;
   entry.setAttribute('aria-pressed', 'true');
   pinLayer.hidden = false;
-  if (overlayFrame === null) overlayFrame = requestAnimationFrame(placePins);
+  schedulePinPlacement();
   if (entering) focusCaseViewport();
   if (!mounted && !loading) {
     panel.textContent = 'Loading Tagus archive…';
@@ -609,6 +646,7 @@ async function showTagus() {
         watchScenario,
         showObserved,
         focusLocalPlace(place) {
+          resetReleaseReach();
           const result = window.tagusMap.focusSettlement(place);
           focusCaseViewport();
           return result;
@@ -622,6 +660,7 @@ async function showTagus() {
         fit: fitMap,
         fitFrame(bounds) {
           if (active && mapReady) {
+            resetReleaseReach();
             window.tagusMap.fitFrame(bounds);
             focusCaseViewport();
           }
@@ -629,6 +668,7 @@ async function showTagus() {
         close: closeTagus,
       }, detail);
       createPins(archive, riverRoute);
+      prepareSimpleRelease(riverRoute);
       if (requestedTab === 'simulate') mounted.switchTab(requestedTab);
       afterMapReady();
     }).catch(error => {
@@ -669,6 +709,7 @@ function hideTagus() {
   if (overlayFrame !== null) cancelAnimationFrame(overlayFrame);
   overlayFrame = null;
   lastPlacement = null;
+  resetReleaseReach();
   if (mapReady) window.tagusMap.leave();
   mapReady = false;
   if (returnFocus) (entry.getClientRects().length ? entry : document.querySelector('#caseMenuButton')).focus({ preventScroll: true });
@@ -700,8 +741,10 @@ window.addEventListener('pageshow', () => {
   if (active) focusCaseViewport();
 }, { once: true });
 window.addEventListener('tagus-map-ready', afterMapReady);
-window.addEventListener('tagus-terrain-ready', () => { lastPlacement = null; });
-window.addEventListener('tagus-boards-changed', () => { lastPlacement = null; });
+window.addEventListener('tagus-terrain-ready', refreshPinPlacement);
+window.addEventListener('tagus-boards-changed', refreshPinPlacement);
+window.addEventListener('map-layout-changed', refreshPinPlacement);
+window.addEventListener('map-frame-rendered', schedulePinPlacement);
 window.addEventListener('tagus-exit-request', () => { if (active) closeTagus(); });
 window.addEventListener('tagus-fit-case', fitMap);
 syncRoute();

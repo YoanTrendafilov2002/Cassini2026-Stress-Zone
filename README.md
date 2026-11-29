@@ -1,6 +1,10 @@
 # tanDAM
 
-Explore European dams, compare Sentinel imagery, and try a release scenario for Ruse–Giurgiu.
+[Open the live app](https://cassini2026-stress-zone.pages.dev/) · [User guide](docs/user-guide.md)
+
+Explore European dams, compare Sentinel imagery, and try a one-slider release scenario on the Danube or Tagus.
+
+The app opens on Europe. Select **Ruse–Giurgiu Case Study** to start, or open **Other cases** and select **Tagus Case Study**. In either case, move the slider under **Dam release scenario** to see the modelled change in downstream flow.
 
 ## Run locally
 
@@ -12,9 +16,9 @@ Open [the Europe map](http://127.0.0.1:8000/) and select **Ruse–Giurgiu Case S
 
 ## Demo
 
-- **Ruse–Giurgiu** combines the archived Sentinel-2 scenes and 3D waterfront with a one-slider Iron Gate II release scenario. [Routing fit](docs/ruse-release-calibration.md) · [Mapped reach](docs/ruse-release-route.md)
-- **Monitor** replays 1–8 February 2026 with archived flows and 38 Sentinel-1 scenes. Use the bottom timeline, scene swipe, or a town pin. [Satellite sources](docs/tagus-story.md) · [3D buildings](docs/tagus-buildings.md) · [Terrain](docs/tagus-terrain.md)
-- **Dam operator** compares release scenarios along the Tagus. Pick a preset or adjust each dam, then play the result down the river. Travel times and flow changes are illustrative estimates. [Model and data](docs/tagus-model.md) · [River trace](docs/tagus-river-route.md)
+- **Ruse–Giurgiu** combines archived Sentinel-2 scenes and a 3D waterfront with a release scenario from Iron Gate II to Giurgiu. [Routing fit](docs/ruse-release-calibration.md) · [Mapped reach](docs/ruse-release-route.md)
+- **Tagus** pairs a release scenario from Cedillo to Almourol with the February 2026 flood archive. In **Monitor**, use the timeline, Sentinel-1 imagery, and station readings to review the event. [Satellite sources](docs/tagus-story.md) · [3D buildings](docs/tagus-buildings.md) · [Terrain](docs/tagus-terrain.md)
+- **Dam operator** on the Tagus lets you compare more than one release. Choose a preset or use **Detailed** to edit the dams, then play back the scenario. [Model and data](docs/tagus-model.md) · [River trace](docs/tagus-river-route.md)
 - The presentation starts in Europe and visits Kardzhali, Iron Gate, and Ruse. [Demo walkthrough](docs/tandam-demo.md)
 
 ## Tests
